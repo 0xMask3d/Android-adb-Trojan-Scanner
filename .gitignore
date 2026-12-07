@@ -1,0 +1,9 @@
+# Local scan reports (contain personal app lists & device info - never commit!)
+trojan_scan_report.txt
+phone_audit.txt
+*.apk
+
+# Local ADB binaries if placed in folder
+adb.exe
+AdbWinApi.dll
+AdbWinUsbApi.dll

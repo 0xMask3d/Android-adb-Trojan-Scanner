@@ -75,16 +75,19 @@ It runs **4 local verification passes** (100% offline-capable), followed by an o
 2. Connect your phone via USB, or connect wirelessly (`adb pair IP:PORT` then `adb connect IP:PORT`). The script can also walk you through wireless pairing if no device is connected yet.
 3. Run the scanner:
    - **Pure PowerShell (`Android_Trojan_Scanner.ps1` - Recommended):**
-     - **If saved in your Downloads folder (Easiest):** Press the **Windows key**, search for **PowerShell**, open it, and paste:
-```powershell
-powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\Downloads\Android_Trojan_Scanner.ps1"
+     Press the **Windows key**, type **`cmd`**, open **Command Prompt**, and paste this command (no `cd` needed if the file is in your `Downloads` folder):
+```cmd
+powershell -ExecutionPolicy Bypass -File "%USERPROFILE%\Downloads\Android_Trojan_Scanner.ps1"
 ```
-     - **If saved in a different folder:** Open that folder, right-click an empty space -> **Open in Terminal** (Windows 10: **Shift + Right-click** -> **Open PowerShell window here**), and paste:
-```powershell
-powershell -ExecutionPolicy Bypass -File .\Android_Trojan_Scanner.ps1
-```
-     - *(Note: **Right-click -> Run with PowerShell** will flash and close on default Windows settings because Windows sets PowerShell to `Restricted` by default. Use the Terminal command above instead.)*
+     *(If you saved the file in another folder, type `powershell -ExecutionPolicy Bypass -File ` with a trailing space, drag and drop `Android_Trojan_Scanner.ps1` into the Command Prompt window, and press **Enter**.)*
    - **Legacy Batch (`Android_Trojan_Scanner.bat`):** Double-click `Android_Trojan_Scanner.bat` (runs under standard user privileges, no Admin required).
+4. Review your color-coded verdict:
+   - **GREEN (`NO TROJAN FOUND - YOU ARE ALL SAFE`):** Zero trojan indicators detected across all 4 passes.
+   - **RED (`!!! TROJAN FOUND !!!`):** Displays the App Name, Package Name, Service Name, SHA-256, and exact trigger reasons.
+   - **YELLOW (Hidden behind a `[Y/N]` prompt):** Sideloaded apps that are *not* trojans, listed with elevated permissions for manual sanity-checking.
+5. At the final prompt, choose Option **`1`**, **`2`**, or **`3`** to automatically turn **OFF** Wireless Debugging, USB Debugging, or Developer Options on your phone.
+
+*(v5.1 `.ps1` automatically masks hardware serial numbers and wireless ADB IPs in terminal output and `trojan_scan_report.txt` for safer screenshot sharing.)*
 4. Review your color-coded verdict:
    - **GREEN (`NO TROJAN FOUND - YOU ARE ALL SAFE`):** Zero trojan indicators detected across all 4 passes.
    - **RED (`!!! TROJAN FOUND !!!`):** Displays the App Name, Package Name, Service Name, SHA-256, and exact trigger reasons.

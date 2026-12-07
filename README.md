@@ -1,23 +1,32 @@
 # Android ADB Trojan & Spyware Scanner
 
-A single-file, zero-setup Windows `.bat` forensic audit tool (embedded PowerShell + native `.NET`) that inspects Android phones over **USB or Wireless ADB** for banking trojans, fake challan/e-challan droppers, OTP hijackers, Play Protect VPN blackholes, and stalkerware.
+A single-file, zero-setup Windows ADB forensic audit tool that inspects Android phones over **USB or Wireless ADB** for banking trojans, fake challan/e-challan droppers, OTP hijackers, Play Protect VPN blackholes, and stalkerware.
 
 > **Important: This is NOT an antivirus.**
-> This script is a **forensic triage and behavioral audit tool**, not a real-time antivirus or signature scanner. It does not stay installed on your phone, does not block threats in real time, and cannot guarantee 100% immunity against every possible threat. Use it as a fast second opinion to inspect sideloaded apps and verify that no hidden malware hooks are active on your device.
+> This tool is a **forensic triage and behavioral audit script**, not a real-time antivirus or signature scanner. It does not stay installed on your phone, does not block threats in real time, and cannot guarantee 100% immunity against every possible threat. Use it as a fast second opinion to inspect sideloaded apps and verify that no hidden malware hooks are active on your device.
 
 ---
 
 ## Download
 
-- **1-Click Direct Download:** **[Download Android_Trojan_Scanner.bat (Latest)](https://github.com/0xMask3d/Android-adb-Trojan-Scanner/releases/latest/download/Android_Trojan_Scanner.bat)**
+Choose whichever version fits your workflow (both are 100% readable plain text):
+
+- **Recommended (v5.1 Pure PowerShell - Sandbox Verified Clean):** **[Download Android_Trojan_Scanner.ps1 (Latest)](https://github.com/0xMask3d/Android-adb-Trojan-Scanner/releases/latest/download/Android_Trojan_Scanner.ps1)**
+  - Uses only built-in signed Windows `.NET` classes (no inline C# compilation, no execution-policy bypass inside the file) and auto-masks device serial numbers in logs/screenshots.
+- **Legacy 1-Click Wrapper (v5 Batch + PowerShell):** **[View / Download Android_Trojan_Scanner.bat](https://github.com/0xMask3d/Android-adb-Trojan-Scanner/blob/main/Android_Trojan_Scanner.bat)**
+  - Double-click `.bat` launcher kept for convenience. *(Note: automated sandboxes may flag `.bat` files that invoke PowerShell or compile inline C# as generic heuristics.)*
 - **All Releases:** **[Releases Page](https://github.com/0xMask3d/Android-adb-Trojan-Scanner/releases/latest)**
-- *(Optional)* Right-click the downloaded `.bat` file -> **Edit in Notepad** to inspect every line of plain-text source code before running.
+
+### Security Verification (`Android_Trojan_Scanner.ps1` v5.1.0)
+- **SHA-256:** `7fc3f99e9b5854b2d66552e85e82c455d0c8ac6bf350556d07906882d12503a2`
+- **VirusTotal (0 detections):** [View Scan Report](https://www.virustotal.com/gui/file/7fc3f99e9b5854b2d66552e85e82c455d0c8ac6bf350556d07906882d12503a2/detection)
+- **Hybrid Analysis / CrowdStrike Sandbox (Clean, 0/100):** [View Sandbox Report](https://www.hybrid-analysis.com/sample/7fc3f99e9b5854b2d66552e85e82c455d0c8ac6bf350556d07906882d12503a2)
 
 ---
 
 ## How It Works
 
-Unlike on-device security apps that run inside the same restricted sandbox as malware, this tool uses **ADB (Android Debug Bridge)** to query Android's OS services directly from your PC, then runs local `.NET` static analysis on sideloaded APKs.
+Unlike on-device security apps that run inside the same restricted sandbox as malware, this tool uses **ADB (Android Debug Bridge)** to query Android's OS services directly from your PC, then runs local static analysis on sideloaded APKs.
 
 It runs **4 local verification passes** (100% offline-capable), followed by an optional online check:
 
@@ -35,7 +44,7 @@ It runs **4 local verification passes** (100% offline-capable), followed by an o
    - Flags rogue global HTTP proxies or disabled Play Protect settings.
 
 3. **Pass 3 - Deep Static APK Forensics (Locally on Your PC)**
-   Temporarily pulls each sideloaded or flagged APK to your PC's temp folder, inspects the binary natively in `.NET`, and deletes the temp copy immediately:
+   Temporarily pulls each sideloaded or flagged APK to your PC's temp folder, inspects the binary, and deletes the temp copy immediately:
    - **SHA-256 Hashing:** Matches against known confirmed dropper IOCs and generates clickable VirusTotal links.
    - **Real v1 / v2 / v3 / v3.1 Signing Certificate Parsing:** Extracts X.509 certificate details directly from the APK Signing Block to detect public **AOSP Test Keys** (`android@android.com`) or `Android Debug` certificates.
    - **Binary `AndroidManifest.xml` (AXML) Validation:** Walks compiled AXML headers, chunks, and StringPools to catch ARSCLib anti-analysis corruption tricks that crash standard automated scanners.
@@ -53,8 +62,8 @@ It runs **4 local verification passes** (100% offline-capable), followed by an o
 
 ## Requirements
 
-- Windows 10 or Windows 11 (uses built-in PowerShell and `.NET`, zero external dependencies)
-- [Android SDK Platform-Tools (`adb`)](https://developer.android.com/tools/releases/platform-tools) in your system `PATH` or placed in the same folder as the `.bat` file
+- Windows 10 or Windows 11 (uses built-in PowerShell 5.1+ and `.NET` Framework, zero external dependencies)
+- [Android SDK Platform-Tools (`adb`)](https://developer.android.com/tools/releases/platform-tools) in your system `PATH` or placed in the same folder as the script
 - USB Debugging or Wireless Debugging enabled on your Android phone
 - *(Optional)* A free [VirusTotal API key](https://www.virustotal.com/) to auto-verify Yellow apps
 
@@ -64,13 +73,21 @@ It runs **4 local verification passes** (100% offline-capable), followed by an o
 
 1. Enable **USB Debugging** or **Wireless Debugging** under **Settings -> Developer options** on your phone.
 2. Connect your phone via USB, or connect wirelessly (`adb pair IP:PORT` then `adb connect IP:PORT`). The script can also walk you through wireless pairing if no device is connected yet.
-3. Double-click **`Android_Trojan_Scanner.bat`**.
-   - *Note:* Windows SmartScreen may show *"Windows protected your PC"* on any downloaded `.bat` file. Inspect the script in Notepad first if you want, then click **More info -> Run anyway**.
+3. Run the scanner:
+   - **Pure PowerShell (`Android_Trojan_Scanner.ps1` - Recommended):**
+     - **Right-click method:** Right-click `Android_Trojan_Scanner.ps1` -> **Properties** -> check **Unblock** (if shown) -> **OK**, then right-click -> **Run with PowerShell**.
+     - **Terminal method:** Open PowerShell / Windows Terminal in the download folder and run:
+       ```powershell
+       powershell -ExecutionPolicy Bypass -File .\Android_Trojan_Scanner.ps1
+       ```
+   - **Legacy Batch (`Android_Trojan_Scanner.bat`):** Double-click `Android_Trojan_Scanner.bat` (standard user privileges, no Admin required).
 4. Review your color-coded verdict:
    - **GREEN (`NO TROJAN FOUND - YOU ARE ALL SAFE`):** Zero trojan indicators detected across all 4 passes.
    - **RED (`!!! TROJAN FOUND !!!`):** Displays the App Name, Package Name, Service Name, SHA-256, and exact trigger reasons.
    - **YELLOW (Hidden behind a `[Y/N]` prompt):** Sideloaded apps that are *not* trojans, listed with elevated permissions for manual sanity-checking.
 5. At the final prompt, choose Option **`1`**, **`2`**, or **`3`** to automatically turn **OFF** Wireless Debugging, USB Debugging, or Developer Options on your phone.
+
+*(v5.1 `.ps1` automatically masks hardware serial numbers and wireless ADB IPs in terminal output and `trojan_scan_report.txt` for safer screenshot sharing.)*
 
 ---
 

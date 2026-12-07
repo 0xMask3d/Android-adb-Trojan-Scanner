@@ -88,13 +88,9 @@ powershell -ExecutionPolicy Bypass -File "%USERPROFILE%\Downloads\Android_Trojan
 5. At the final prompt, choose Option **`1`**, **`2`**, or **`3`** to automatically turn **OFF** Wireless Debugging, USB Debugging, or Developer Options on your phone.
 
 *(v5.1 `.ps1` automatically masks hardware serial numbers and wireless ADB IPs in terminal output and `trojan_scan_report.txt` for safer screenshot sharing.)*
-4. Review your color-coded verdict:
-   - **GREEN (`NO TROJAN FOUND - YOU ARE ALL SAFE`):** Zero trojan indicators detected across all 4 passes.
-   - **RED (`!!! TROJAN FOUND !!!`):** Displays the App Name, Package Name, Service Name, SHA-256, and exact trigger reasons.
-   - **YELLOW (Hidden behind a `[Y/N]` prompt):** Sideloaded apps that are *not* trojans, listed with elevated permissions for manual sanity-checking.
-5. At the final prompt, choose Option **`1`**, **`2`**, or **`3`** to automatically turn **OFF** Wireless Debugging, USB Debugging, or Developer Options on your phone.
 
-*(v5.1 `.ps1` automatically masks hardware serial numbers and wireless ADB IPs in terminal output and `trojan_scan_report.txt` for safer screenshot sharing.)*
+---
+
 ## Limitations & Disclaimer
 
 - **Not a replacement for an antivirus:** A `GREEN` result means no known trojan/stalkerware IOCs or high-risk behavioral/static red flags were found across the 4 passes.

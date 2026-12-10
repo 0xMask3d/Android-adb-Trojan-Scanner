@@ -36,7 +36,7 @@ import kotlin.math.ln
 class ScannerEngine(private val context: Context) {
 
     companion object {
-        private const val APP_VERSION_LABEL = "v1.4.0"
+        private const val APP_VERSION_LABEL = "v1.4.1"
 
         private val SYSTEM_PARTITION_PREFIXES = listOf(
             "/system/",
@@ -296,27 +296,48 @@ class ScannerEngine(private val context: Context) {
     }
 
     // ------------------------------------------------------------------
-    // Live Device Security Posture (Zero Permissions, called on Home & Scan)
+    // Live Device Security Posture (Zero Permissions, refreshed onResume & Scan)
     // ------------------------------------------------------------------
     fun collectDevicePosture(): DevicePosture {
-        val patch = Build.VERSION.SECURITY_PATCH.orEmpty().ifBlank { "Unknown" }
+        val patch = resolveSecurityPatchLevel()
         val patchOutdated = isSecurityPatchOutdated(patch)
 
-        val adbEnabled = try {
-            Settings.Global.getInt(context.contentResolver, Settings.Global.ADB_ENABLED, 0) == 1
+        val usbAdbEnabled = try {
+            val g = Settings.Global.getInt(context.contentResolver, Settings.Global.ADB_ENABLED, -1)
+            if (g != -1) {
+                g == 1
+            } else {
+                @Suppress("DEPRECATION")
+                Settings.Secure.getInt(context.contentResolver, Settings.Secure.ADB_ENABLED, 0) == 1
+            }
         } catch (_: Exception) {
             false
         }
 
-        val virtualDisplays = mutableListOf<String>()
+        val wifiAdbEnabled = try {
+            Settings.Global.getInt(context.contentResolver, "adb_wifi_enabled", 0) == 1
+        } catch (_: Exception) {
+            false
+        }
+
+        val activeDisplayMap = linkedMapOf<Int, String>()
         try {
             val dm = context.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager
-            val displays = dm?.displays ?: emptyArray()
-            for (d in displays) {
-                if (d.displayId != Display.DEFAULT_DISPLAY) {
-                    val name = d.name?.takeIf { it.isNotBlank() } ?: "External Display #${d.displayId}"
-                    virtualDisplays.add(name)
+            val allDisplays = dm?.displays ?: emptyArray()
+            val presDisplays = dm?.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION) ?: emptyArray()
+            for (d in (allDisplays.toList() + presDisplays.toList())) {
+                if (d.displayId == Display.DEFAULT_DISPLAY) continue
+                if (!d.isValid) continue
+                if (d.state == Display.STATE_OFF) continue
+                val rawName = d.name?.takeIf { it.isNotBlank() } ?: "Display #${d.displayId}"
+                val isPrivate = (d.flags and Display.FLAG_PRIVATE) != 0
+                val isPresentation = (d.flags and Display.FLAG_PRESENTATION) != 0
+                val tag = when {
+                    isPresentation -> "$rawName (Cast/HDMI)"
+                    isPrivate -> "$rawName (Virtual)"
+                    else -> rawName
                 }
+                activeDisplayMap[d.displayId] = tag
             }
         } catch (_: Exception) {
             // Safe fallback
@@ -325,9 +346,23 @@ class ScannerEngine(private val context: Context) {
         return DevicePosture(
             securityPatch = patch,
             patchOutdated = patchOutdated,
-            adbEnabled = adbEnabled,
-            virtualDisplays = virtualDisplays
+            adbEnabled = usbAdbEnabled,
+            wifiAdbEnabled = wifiAdbEnabled,
+            virtualDisplays = activeDisplayMap.values.toList()
         )
+    }
+
+    private fun resolveSecurityPatchLevel(): String {
+        val direct = Build.VERSION.SECURITY_PATCH.orEmpty().trim()
+        if (direct.isNotBlank()) return direct
+        return try {
+            val sp = Class.forName("android.os.SystemProperties")
+            val getMethod = sp.getMethod("get", String::class.java, String::class.java)
+            val prop = getMethod.invoke(null, "ro.build.version.security_patch", "") as? String
+            prop?.trim()?.ifBlank { "Unknown" } ?: "Unknown"
+        } catch (_: Exception) {
+            "Unknown"
+        }
     }
 
     private fun isSecurityPatchOutdated(patchStr: String): Boolean {
@@ -378,9 +413,15 @@ class ScannerEngine(private val context: Context) {
         val patchCol = if (posture.patchOutdated) "#FFAB00" else "#00E676"
         val patchNote = if (posture.patchOutdated) " (older than 6 months)" else " (up to date)"
         onLog("  > Security Patch Level  : ${posture.securityPatch}$patchNote", patchCol)
+        val debugLabel = when {
+            posture.adbEnabled && posture.wifiAdbEnabled -> "USB + Wireless ADB ENABLED (turn off if unused)"
+            posture.adbEnabled -> "USB Debugging ENABLED (turn off if unused)"
+            posture.wifiAdbEnabled -> "Wireless Debugging ENABLED (turn off if unused)"
+            else -> "OFF"
+        }
         onLog(
-            "  > USB Debugging (ADB)   : ${if (posture.adbEnabled) "ENABLED (turn off if unused)" else "OFF"}",
-            if (posture.adbEnabled) "#FFAB00" else "#00E676"
+            "  > USB / Wireless Debug  : $debugLabel",
+            if (posture.adbEnabled || posture.wifiAdbEnabled) "#FFAB00" else "#00E676"
         )
         if (posture.virtualDisplays.isEmpty()) {
             onLog("  > Active Mirror / Cast  : None detected", "#00E676")

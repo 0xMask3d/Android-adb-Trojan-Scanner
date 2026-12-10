@@ -35,6 +35,7 @@ data class DevicePosture(
     val securityPatch: String,
     val patchOutdated: Boolean,
     val adbEnabled: Boolean,
+    val wifiAdbEnabled: Boolean,
     val virtualDisplays: List<String>
 )
 

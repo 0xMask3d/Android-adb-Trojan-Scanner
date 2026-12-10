@@ -1,0 +1,3 @@
+* Updated launcher and in app shield icon across all Android densities and adaptive icon launchers.
+* Reworked home screen layout: VIRUSTOTAL SCAN (top amber), OFFLINE SCAN (middle green), centered SCAN APK (cyan), and green capability status dots.
+* Upgraded live device security posture bar to auto refresh on resume and display changes, covering Android security patch level, USB and Wireless Debugging, and active cast or virtual displays with a tap to inspect dialog.

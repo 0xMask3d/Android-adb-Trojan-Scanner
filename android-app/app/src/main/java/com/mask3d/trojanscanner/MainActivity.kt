@@ -6,6 +6,9 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.hardware.display.DisplayManager
+import android.os.Handler
+import android.os.Looper
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -122,6 +125,20 @@ class MainActivity : AppCompatActivity() {
     private var activeTab: ResultTab = ResultTab.THREATS
     private var latestReleaseUrl: String = GITHUB_RELEASES_URL
     private var userScrolledLogUp: Boolean = false
+    private var lastPosture: DevicePosture? = null
+    private var displayListenerRegistered: Boolean = false
+
+    private val displayListener = object : DisplayManager.DisplayListener {
+        override fun onDisplayAdded(displayId: Int) {
+            runOnUiThread { loadVersionAndPosture() }
+        }
+        override fun onDisplayRemoved(displayId: Int) {
+            runOnUiThread { loadVersionAndPosture() }
+        }
+        override fun onDisplayChanged(displayId: Int) {
+            runOnUiThread { loadVersionAndPosture() }
+        }
+    }
 
     private val apkFilePicker = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -142,6 +159,33 @@ class MainActivity : AppCompatActivity() {
         loadSavedApiKey()
         setupClickListeners()
         showSetupScreen()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        loadVersionAndPosture()
+        try {
+            if (!displayListenerRegistered) {
+                val dm = getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager
+                dm?.registerDisplayListener(displayListener, Handler(Looper.getMainLooper()))
+                displayListenerRegistered = true
+            }
+        } catch (_: Exception) {
+            // Safe fallback
+        }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        try {
+            if (displayListenerRegistered) {
+                val dm = getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager
+                dm?.unregisterDisplayListener(displayListener)
+                displayListenerRegistered = false
+            }
+        } catch (_: Exception) {
+            // Safe fallback
+        }
     }
 
     private fun setupEdgeToEdgeInsets() {
@@ -254,13 +298,13 @@ class MainActivity : AppCompatActivity() {
                 packageManager.getPackageInfo(
                     packageName,
                     android.content.pm.PackageManager.PackageInfoFlags.of(0L)
-                ).versionName ?: "1.4.0"
+                ).versionName ?: "1.4.1"
             } else {
                 @Suppress("DEPRECATION")
-                packageManager.getPackageInfo(packageName, 0).versionName ?: "1.4.0"
+                packageManager.getPackageInfo(packageName, 0).versionName ?: "1.4.1"
             }
         } catch (_: Exception) {
-            "1.4.0"
+            "1.4.1"
         }
     }
 
@@ -269,7 +313,13 @@ class MainActivity : AppCompatActivity() {
         tvVersionBadge.text = "v$ver (Installed)"
 
         val posture = ScannerEngine(this).collectDevicePosture()
-        val adbText = if (posture.adbEnabled) "On" else "Off"
+        lastPosture = posture
+        val adbText = when {
+            posture.adbEnabled && posture.wifiAdbEnabled -> "USB+WiFi On"
+            posture.adbEnabled -> "On"
+            posture.wifiAdbEnabled -> "WiFi On"
+            else -> "Off"
+        }
         val dispText = if (posture.virtualDisplays.isEmpty()) {
             "None"
         } else {
@@ -277,6 +327,12 @@ class MainActivity : AppCompatActivity() {
         }
         tvSecurityPosture.text =
             "Patch: ${posture.securityPatch} • USB Debug: $adbText • Virtual Displays: $dispText"
+
+        val hasAlert = posture.adbEnabled || posture.wifiAdbEnabled || posture.virtualDisplays.isNotEmpty()
+        tvSecurityPosture.setTextColor(
+            if (hasAlert) Color.parseColor("#FFAB00")
+            else ContextCompat.getColor(this, R.color.text_secondary)
+        )
     }
 
     private fun loadSavedApiKey() {
@@ -343,6 +399,10 @@ class MainActivity : AppCompatActivity() {
                 .putString(KEY_VT_API, key)
                 .apply()
             startDeviceScan(vtApiKey = key)
+        }
+
+        tvSecurityPosture.setOnClickListener {
+            showLivePostureDialog()
         }
 
         btnSafeModeHome.setOnClickListener {
@@ -437,6 +497,40 @@ class MainActivity : AppCompatActivity() {
                 Toast.makeText(this@MainActivity, "Update check failed: ${result.message}", Toast.LENGTH_SHORT).show()
             }
         }
+    }
+
+    private fun showLivePostureDialog() {
+        loadVersionAndPosture()
+        val p = lastPosture ?: ScannerEngine(this).collectDevicePosture()
+        val patchStatus = if (p.patchOutdated) "Older than 6 months" else "Up to date"
+        val usbStatus = if (p.adbEnabled) "ON (Turn off in Developer Options if not in use)" else "OFF"
+        val wifiStatus = if (p.wifiAdbEnabled) "ON (Turn off in Developer Options if not in use)" else "OFF"
+        val displayStatus = if (p.virtualDisplays.isEmpty()) {
+            "None detected"
+        } else {
+            p.virtualDisplays.joinToString("\n  • ", prefix = "\n  • ")
+        }
+        val msg = """
+Live readings directly from your device:
+
+• Android Security Patch: ${p.securityPatch} ($patchStatus)
+• USB Debugging (ADB): $usbStatus
+• Wireless Debugging: $wifiStatus
+• Active Virtual / Cast Displays: $displayStatus
+        """.trimIndent()
+
+        AlertDialog.Builder(this)
+            .setTitle("Live Device Security Posture")
+            .setMessage(msg)
+            .setPositiveButton("OK", null)
+            .setNeutralButton("DEVELOPER OPTIONS") { _, _ ->
+                try {
+                    startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
+                } catch (_: Exception) {
+                    openAndroidAllAppsSettings()
+                }
+            }
+            .show()
     }
 
     private fun showSafeModeGuideDialog() {
@@ -881,7 +975,7 @@ If a banking trojan blocks you from tapping Uninstall or closes Settings automat
         return buildString {
             appendLine("=== Android Trojan Scanner v$ver Full Report ===")
             appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL} (Android ${Build.VERSION.RELEASE})")
-            appendLine("Security Patch: ${summary.posture.securityPatch} | USB Debugging: ${if (summary.posture.adbEnabled) "ON" else "OFF"}")
+            appendLine("Security Patch: ${summary.posture.securityPatch} | USB Debug: ${if (summary.posture.adbEnabled) "ON" else "OFF"} | WiFi Debug: ${if (summary.posture.wifiAdbEnabled) "ON" else "OFF"}")
             appendLine("Virtual Displays / Mirroring: ${if (summary.posture.virtualDisplays.isEmpty()) "NONE" else summary.posture.virtualDisplays.joinToString(", ")}")
             appendLine("Verdict: ${summary.overallVerdict.name} | Duration: ${String.format(Locale.US, "%.1f", summary.scanDurationSec)}s")
             if (!summary.isStandaloneApkScan) {

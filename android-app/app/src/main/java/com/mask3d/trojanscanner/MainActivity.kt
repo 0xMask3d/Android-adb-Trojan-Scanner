@@ -230,8 +230,7 @@ class MainActivity : AppCompatActivity() {
     private fun appendTerminalLine(line: String, colorHex: String) {
         plainLogLines.add(line)
         val start = terminalBuilder.length
-        terminalBuilder.append(line).append("
-")
+        terminalBuilder.append(line).append("\n")
         val parsedColor = try {
             Color.parseColor(colorHex)
         } catch (_: Exception) {
@@ -334,8 +333,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        tvReasons.text = finding.reasons.joinToString("
-") { "• $it" }
+        tvReasons.text = finding.reasons.joinToString("\n") { "• $it" }
 
         if (!finding.vtSummary.isNullOrBlank()) {
             tvVt.visibility = View.VISIBLE

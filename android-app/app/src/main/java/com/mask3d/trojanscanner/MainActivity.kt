@@ -298,13 +298,13 @@ class MainActivity : AppCompatActivity() {
                 packageManager.getPackageInfo(
                     packageName,
                     android.content.pm.PackageManager.PackageInfoFlags.of(0L)
-                ).versionName ?: "1.4.1"
+                ).versionName ?: "1.4.2"
             } else {
                 @Suppress("DEPRECATION")
-                packageManager.getPackageInfo(packageName, 0).versionName ?: "1.4.1"
+                packageManager.getPackageInfo(packageName, 0).versionName ?: "1.4.2"
             }
         } catch (_: Exception) {
-            "1.4.1"
+            "1.4.2"
         }
     }
 

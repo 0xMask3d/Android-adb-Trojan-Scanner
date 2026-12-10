@@ -36,7 +36,7 @@ import kotlin.math.ln
 class ScannerEngine(private val context: Context) {
 
     companion object {
-        private const val APP_VERSION_LABEL = "v1.4.1"
+        private const val APP_VERSION_LABEL = "v1.4.2"
 
         private val SYSTEM_PARTITION_PREFIXES = listOf(
             "/system/",

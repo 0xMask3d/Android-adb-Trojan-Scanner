@@ -1,2 +1,3 @@
 * Fixed clipped button text on the Safe Mode Removal Guide button on the scan results screen.
 * Improved button height and padding across Safe Mode and skip wait actions so multi line text stays fully visible on all screen sizes and font scales.
+* Updated README, Privacy Policy, Changelog, and F-Droid Fastlane metadata for v1.4.2.

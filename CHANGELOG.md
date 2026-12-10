@@ -1,0 +1,35 @@
+# Changelog
+
+All notable changes to **Android Trojan Scanner** (`com.mask3d.trojanscanner`) are documented in this file.
+
+## v1.4.2 (versionCode 9)
+* Fixed clipped button text on the Safe Mode Removal Guide button on the scan results screen.
+* Updated Safe Mode and Skip VT Wait buttons to use `wrap_content` height with minimum height and vertical padding so multi line labels remain fully visible on every screen size and font scale.
+* Synced GitHub README, Privacy Policy, Changelog, Fastlane store metadata, and GitHub Actions release notes.
+
+## v1.4.1 (versionCode 8)
+* Replaced the launcher icon across all densities (`mdpi` through `xxxhdpi`), round icons, Android 8+ adaptive icon layers, in app header icon, and Fastlane store icon with the new shield graphic.
+* Reworked the home screen layout: full width amber `VIRUSTOTAL SCAN` (top), full width green `OFFLINE SCAN` (middle), centered cyan `SCAN APK` (bottom), and bright green status dots on all 6 Audit Capabilities cards.
+* Upgraded the live Device Security Posture strip to refresh automatically on resume and real time display changes (`DisplayManager.DisplayListener`), checking Android security patch level, USB Debugging, Wireless Debugging, and valid active Cast/HDMI or Virtual Displays, plus a tap to inspect dialog with a shortcut to Developer Options.
+
+## v1.4.0 (versionCode 7)
+* Added `SCAN APK` mode using Android's system document picker (`ACTION_OPEN_DOCUMENT`) with zero storage permissions to audit downloaded `.apk` files purely in memory.
+* Fixed nested scroll locking so the live CMD forensic console scrolls smoothly during active scans and after tapping `SHOW CMD LOG` on the results screen.
+* Added automatic VirusTotal API v3 batch of 4 scanning with a live 60 second cooldown timer, screen wake lock, `SKIP VT WAIT & SHOW RESULTS` button, and smart skipping of clean locally patched Morphe/ReVanced installs.
+* Added real hidden launcherless app detection, active Device Administrator auditing (`DEVICE ADMIN` shortcut button), Notification Listener OTP stealer checks, Active Screen Mirroring / Virtual Display checks, Call Forwarding / USSD hijack checks, NFC card relay checks, Fake VPN Play Protect blocker checks, dynamic `DexClassLoader` + boot persistence checks, and expanded Indian scam lure rules.
+* Added compact clickable VirusTotal summary card, `VIEW ON VT`, `COPY SHA256`, `SHARE` report, offline `Safe Mode Trojan Removal Guide`, and on demand `Check for Updates` (F-Droid compliant with zero background network calls on startup).
+
+## v1.3.2 (versionCode 6)
+* Included the complete forensic console log, audited app lists, and VirusTotal lookup breakdown when tapping `COPY REPORT`.
+* Added explicit VirusTotal API v3 connection status, queried SHA256 hashes, HTTP response codes, engine counts, and flagging vendor names.
+* Added per app Pass 3 console logging showing inspected DEX counts and asset counts.
+* Cleaned up UI strings across the dashboard.
+
+## v1.3.1 (versionCode 5)
+* Configured permanent release signing keystore support via GitHub Actions secrets for stable in place app updates.
+* Disabled `dependenciesInfo` in `build.gradle.kts` for F-Droid reproducible builds.
+* Added MIT `LICENSE`, `PRIVACY_POLICY.md`, and F-Droid Fastlane metadata under `fastlane/metadata/android/en-US/`.
+
+## v1.3.0 (versionCode 4)
+* Introduced interactive 4 box results dashboard (`Apps`, `Sideload`, `Access.`, `Threats`) with direct `App Info` uninstall shortcuts.
+* Added universal OEM system certificate harvesting to eliminate false positives on preloaded system and vendor apps.

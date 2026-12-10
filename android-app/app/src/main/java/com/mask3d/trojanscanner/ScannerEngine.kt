@@ -541,7 +541,7 @@ class ScannerEngine(private val context: Context) {
             if (nameLower.contains(rule.keyword) || pkgLower.contains(rule.keyword.replace(" ", ""))) {
                 val isOfficial = rule.officialPrefixes.any { pkgLower.startsWith(it.lowercase(Locale.US)) }
                 if (!isOfficial) {
-                    return "Fake app lure: pretends to be "${appName}" but was installed outside Play Store with unofficial package ($pkgName)"
+                    return "Fake app lure: pretends to be (${appName}) but was installed outside Play Store with unofficial package ($pkgName)"
                 }
             }
         }

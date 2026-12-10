@@ -3,6 +3,7 @@ package com.mask3d.trojanscanner
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
+import java.nio.Buffer
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.channels.FileChannel
@@ -28,7 +29,7 @@ object RawApkZipReader {
     private const val SIG_EOCD = 0x06054B50
     private const val APK_SIG_BLOCK_MAGIC = "APK Sig Block 42"
     private const val APK_V2_SCHEME_ID = 0x7109871A
-    private const val APK_V3_SCHEME_ID = 0xF05368C0.toInt()
+    private const val APK_V3_SCHEME_ID = -262969152 // 0xF05368C0
     private const val MAX_CD_READ_BYTES = 32 * 1024 * 1024
     private const val MAX_SIG_BLOCK_BYTES = 2 * 1024 * 1024
 
@@ -127,7 +128,7 @@ object RawApkZipReader {
             // Check 1: Poisoned ZIP entry path (Android 14+ ZipPathValidator evasion)
             val hasCtrlChar = name.any { it.code < 32 }
             val hasTraversal = name == ".." || name.startsWith("../") || name.contains("/../") || name.endsWith("/..")
-            val hasLeadingSlash = name.startsWith("/") || name.startsWith("\")
+            val hasLeadingSlash = name.startsWith('/') || name.startsWith('\\')
             if ((hasLeadingSlash || hasTraversal || hasCtrlChar) && !seenPoisonedPath) {
                 seenPoisonedPath = true
                 badPackReasons.add("BadPack evasion: poisoned ZIP entry path ($name) designed to crash Android scanners")
@@ -430,7 +431,7 @@ object RawApkZipReader {
                                 if (schemeBuf.position() + 4 <= signedDataEnd) {
                                     val digestsLen = schemeBuf.int
                                     if (digestsLen >= 0 && schemeBuf.position() + digestsLen + 4 <= signedDataEnd) {
-                                        schemeBuf.position(schemeBuf.position() + digestsLen)
+                                        (schemeBuf as Buffer).position(schemeBuf.position() + digestsLen)
                                         val certsLen = schemeBuf.int
                                         val certsEnd = schemeBuf.position() + certsLen
                                         if (certsLen > 0 && certsEnd <= signedDataEnd) {
@@ -451,7 +452,7 @@ object RawApkZipReader {
                                 }
                             }
                         }
-                        schemeBuf.position(signerEnd)
+                        (schemeBuf as Buffer).position(signerEnd)
                     }
                 } catch (_: Exception) {
                     // Safe fallback
@@ -533,7 +534,7 @@ object RawApkZipReader {
 
         override fun read(): Int {
             if (pos >= end) return -1
-            singleBuf.clear()
+            (singleBuf as Buffer).clear()
             val r = channel.read(singleBuf, pos)
             if (r <= 0) return -1
             pos += r

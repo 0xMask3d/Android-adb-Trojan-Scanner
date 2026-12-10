@@ -33,7 +33,7 @@
             android:paddingEnd="10dp"
             android:paddingTop="4dp"
             android:paddingBottom="4dp"
-            android:text="HIGH RISK"
+            android:text="TROJAN RISK"
             android:textColor="#FFFFFF"
             android:textSize="11sp"
             android:textStyle="bold" />

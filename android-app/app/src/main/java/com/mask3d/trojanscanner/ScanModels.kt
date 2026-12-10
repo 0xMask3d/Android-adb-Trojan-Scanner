@@ -3,7 +3,6 @@ package com.mask3d.trojanscanner
 enum class RiskLevel {
     CRITICAL,
     HIGH,
-    MEDIUM,
     SAFE
 }
 
@@ -23,11 +22,11 @@ data class AppFinding(
 data class ScanSummary(
     val totalUserApps: Int,
     val sideloadedCount: Int,
+    val whitelistedCount: Int,
     val activeAccessibilityCount: Int,
     val vpnActive: Boolean,
     val criticalCount: Int,
     val highCount: Int,
-    val mediumCount: Int,
     val overallVerdict: RiskLevel,
     val findings: List<AppFinding>,
     val scanDurationSec: Double,

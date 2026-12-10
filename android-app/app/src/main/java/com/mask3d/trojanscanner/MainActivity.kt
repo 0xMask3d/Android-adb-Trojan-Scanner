@@ -11,6 +11,7 @@ import android.provider.Settings
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
+import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.widget.EditText
@@ -21,6 +22,9 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.button.MaterialButton
 import kotlinx.coroutines.Dispatchers
@@ -32,7 +36,11 @@ class MainActivity : AppCompatActivity() {
     companion object {
         private const val PREFS_NAME = "trojan_scanner_prefs"
         private const val KEY_VT_API = "vt_api_key"
+        private const val VT_API_URL = "https://www.virustotal.com/gui/my-apikey"
     }
+
+    private lateinit var rootScroll: ScrollView
+    private lateinit var rootContent: LinearLayout
 
     private lateinit var cardSetup: View
     private lateinit var layoutVtBox: View
@@ -43,8 +51,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvSavedKeyHint: TextView
     private lateinit var btnNoOffline: MaterialButton
     private lateinit var btnYesVt: MaterialButton
+    private lateinit var btnGetKeyHome: MaterialButton
     private lateinit var btnPasteKey: MaterialButton
-    private lateinit var btnGetKey: MaterialButton
     private lateinit var btnStartVtScan: MaterialButton
 
     private lateinit var progressScan: ProgressBar
@@ -73,13 +81,39 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
+        setupEdgeToEdgeInsets()
         bindViews()
         loadSavedApiKey()
         setupClickListeners()
         showSetupScreen()
     }
 
+    private fun setupEdgeToEdgeInsets() {
+        // Keep status bar & navigation bar icons white on our dark background
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = false
+        }
+
+        val scroll = findViewById<View>(R.id.rootScroll)
+        val extraTop = (12 * resources.displayMetrics.density).toInt()
+        val extraBottom = (16 * resources.displayMetrics.density).toInt()
+
+        ViewCompat.setOnApplyWindowInsetsListener(scroll) { v, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or
+                    WindowInsetsCompat.Type.displayCutout() or
+                    WindowInsetsCompat.Type.ime()
+            )
+            v.setPadding(bars.left, bars.top + extraTop, bars.right, bars.bottom + extraBottom)
+            insets
+        }
+    }
+
     private fun bindViews() {
+        rootScroll = findViewById(R.id.rootScroll)
+        rootContent = findViewById(R.id.rootContent)
+
         cardSetup = findViewById(R.id.cardSetup)
         layoutVtBox = findViewById(R.id.layoutVtBox)
         cardTerminal = findViewById(R.id.cardTerminal)
@@ -89,8 +123,8 @@ class MainActivity : AppCompatActivity() {
         tvSavedKeyHint = findViewById(R.id.tvSavedKeyHint)
         btnNoOffline = findViewById(R.id.btnNoOffline)
         btnYesVt = findViewById(R.id.btnYesVt)
+        btnGetKeyHome = findViewById(R.id.btnGetKeyHome)
         btnPasteKey = findViewById(R.id.btnPasteKey)
-        btnGetKey = findViewById(R.id.btnGetKey)
         btnStartVtScan = findViewById(R.id.btnStartVtScan)
 
         progressScan = findViewById(R.id.progressScan)
@@ -125,18 +159,27 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupClickListeners() {
+        // 1-Tap NO: Start 100% offline scan right away
         btnNoOffline.setOnClickListener {
             startScan(vtApiKey = null)
         }
 
+        // 1-Tap YES: Show simple paste box for VirusTotal key
         btnYesVt.setOnClickListener {
-            layoutVtBox.visibility = View.VISIBLE
+            layoutVtBox.visibility = if (layoutVtBox.visibility == View.VISIBLE) View.GONE else View.VISIBLE
             val current = etVtKey.text.toString().trim()
             if (current.isNotEmpty()) {
                 tvSavedKeyHint.visibility = View.VISIBLE
             }
         }
 
+        // 1-Tap Get VirusTotal API Key link button right on the first screen
+        btnGetKeyHome.setOnClickListener {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(VT_API_URL))
+            startActivity(intent)
+        }
+
+        // 1-Tap PASTE from clipboard
         btnPasteKey.setOnClickListener {
             val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
             val clipText = clipboard?.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString()?.trim()
@@ -148,11 +191,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        btnGetKey.setOnClickListener {
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.virustotal.com/gui/my-apikey"))
-            startActivity(intent)
-        }
-
+        // Save key & launch scan with VirusTotal enabled
         btnStartVtScan.setOnClickListener {
             val key = etVtKey.text.toString().trim()
             if (key.length < 20) {
@@ -186,11 +225,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showSetupScreen() {
+        rootContent.gravity = Gravity.CENTER
         cardSetup.visibility = View.VISIBLE
         layoutVtBox.visibility = View.GONE
         cardTerminal.visibility = View.GONE
         layoutResults.visibility = View.GONE
         loadSavedApiKey()
+        rootScroll.post { rootScroll.scrollTo(0, 0) }
     }
 
     private fun startScan(vtApiKey: String?) {
@@ -200,6 +241,7 @@ class MainActivity : AppCompatActivity() {
         progressScan.progress = 0
         tvScanPhase.text = "Initializing scanner..."
 
+        rootContent.gravity = Gravity.CENTER
         cardSetup.visibility = View.GONE
         layoutResults.visibility = View.GONE
         cardTerminal.visibility = View.VISIBLE
@@ -249,6 +291,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun renderResults(summary: ScanSummary) {
+        rootContent.gravity = if (summary.findings.isEmpty()) Gravity.CENTER else Gravity.TOP
         cardTerminal.visibility = View.GONE
         btnToggleLog.text = "SHOW CMD LOG"
         layoutResults.visibility = View.VISIBLE
@@ -256,7 +299,7 @@ class MainActivity : AppCompatActivity() {
         when (summary.overallVerdict) {
             RiskLevel.CRITICAL -> {
                 cardVerdict.setBackgroundResource(R.drawable.bg_badge_critical)
-                tvVerdictTitle.text = "HIGH RISK — POSSIBLE TROJAN!"
+                tvVerdictTitle.text = "HIGH RISK — TROJAN DETECTED!"
                 tvVerdictSubtitle.text =
                     "Strong banking trojan or dropper signs found (${summary.criticalCount} critical). Review and uninstall suspicious apps immediately."
             }
@@ -264,19 +307,13 @@ class MainActivity : AppCompatActivity() {
                 cardVerdict.setBackgroundResource(R.drawable.bg_badge_high)
                 tvVerdictTitle.text = "WARNING — SUSPICIOUS APP FOUND"
                 tvVerdictSubtitle.text =
-                    "High-risk permissions or hidden dropper traits detected. Check the flagged apps below and uninstall any you do not recognize."
-            }
-            RiskLevel.MEDIUM -> {
-                cardVerdict.setBackgroundResource(R.drawable.bg_badge_medium)
-                tvVerdictTitle.text = "PHONE LOOKS OK — REVIEW SIDELOADED"
-                tvVerdictSubtitle.text =
-                    "No confirmed banking trojan hooks found, but ${summary.sideloadedCount} app(s) were installed outside the Play Store. Make sure you trust them."
+                    "Suspicious permissions or dropper traits detected. Check the flagged apps below and uninstall any you do not recognize."
             }
             RiskLevel.SAFE -> {
                 cardVerdict.setBackgroundResource(R.drawable.bg_badge_safe)
                 tvVerdictTitle.text = "PHONE LOOKS SAFE"
                 tvVerdictSubtitle.text =
-                    "No banking trojans, suspicious Accessibility hooks, or encrypted droppers were detected."
+                    "No banking trojans, active Accessibility spyware hooks, or hidden dropper payloads were found across ${summary.totalUserApps} apps."
             }
         }
 
@@ -287,9 +324,9 @@ class MainActivity : AppCompatActivity() {
 
         containerFindings.removeAllViews()
         if (summary.findings.isEmpty()) {
-            tvFindingsHeader.text = "No suspicious apps found."
+            tvFindingsHeader.text = "0 threats found — your sideloaded & trusted apps look clean."
         } else {
-            tvFindingsHeader.text = "Flagged & Sideloaded Apps (${summary.findings.size})"
+            tvFindingsHeader.text = "Detected Threats (${summary.findings.size})"
             val inflater = LayoutInflater.from(this)
             for (finding in summary.findings) {
                 val card = inflater.inflate(R.layout.item_app_finding, containerFindings, false)
@@ -297,6 +334,7 @@ class MainActivity : AppCompatActivity() {
                 containerFindings.addView(card)
             }
         }
+        rootScroll.post { rootScroll.scrollTo(0, 0) }
     }
 
     private fun bindFindingCard(card: View, finding: AppFinding) {
@@ -316,16 +354,12 @@ class MainActivity : AppCompatActivity() {
 
         when (finding.riskLevel) {
             RiskLevel.CRITICAL -> {
-                tvBadge.text = "CRITICAL RISK"
+                tvBadge.text = "TROJAN RISK"
                 tvBadge.setBackgroundResource(R.drawable.bg_badge_critical)
             }
             RiskLevel.HIGH -> {
-                tvBadge.text = "HIGH RISK"
+                tvBadge.text = "SUSPICIOUS"
                 tvBadge.setBackgroundResource(R.drawable.bg_badge_high)
-            }
-            RiskLevel.MEDIUM -> {
-                tvBadge.text = "REVIEW"
-                tvBadge.setBackgroundResource(R.drawable.bg_badge_medium)
             }
             RiskLevel.SAFE -> {
                 tvBadge.text = "SAFE"
@@ -373,13 +407,13 @@ class MainActivity : AppCompatActivity() {
     private fun copySummaryToClipboard() {
         val summary = lastSummary ?: return
         val report = buildString {
-            appendLine("=== Android Trojan Scanner Report ===")
+            appendLine("=== Android Trojan Scanner v1.1 Report ===")
             appendLine("Verdict: ${summary.overallVerdict.name}")
-            appendLine("User Apps: ${summary.totalUserApps} | Sideloaded: ${summary.sideloadedCount} | Active Accessibility: ${summary.activeAccessibilityCount}")
-            appendLine("VPN Active: ${if (summary.vpnActive) "YES" else "NO"}")
+            appendLine("User Apps: ${summary.totalUserApps} | Sideloaded: ${summary.sideloadedCount} | Threats: ${summary.findings.size}")
+            appendLine("Active Accessibility: ${summary.activeAccessibilityCount} | VPN Active: ${if (summary.vpnActive) "YES" else "NO"}")
             appendLine()
             if (summary.findings.isEmpty()) {
-                appendLine("No suspicious apps found.")
+                appendLine("No trojans or droppers found.")
             } else {
                 for (f in summary.findings) {
                     appendLine("[${f.riskLevel.name}] ${f.appName} (${f.packageName})")

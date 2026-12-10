@@ -21,12 +21,13 @@ import java.security.cert.X509Certificate
 import java.util.Locale
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
+import java.util.zip.ZipInputStream
 import kotlin.math.ln
 
 class ScannerEngine(private val context: Context) {
 
     companion object {
-        // Known official app stores (not treated as sideloaded)
+        // Official app stores (not treated as sideloaded)
         private val TRUSTED_INSTALLERS = setOf(
             "com.android.vending",
             "com.sec.android.app.samsungapps",
@@ -41,22 +42,91 @@ class ScannerEngine(private val context: Context) {
             "com.google.android.feedback"
         )
 
+        // Trusted open-source, patched & power-user apps (never flagged for benign sideload/mod traits)
+        private val TRUSTED_PACKAGE_PREFIXES = listOf(
+            "app.morphe.",             // Morphe Manager & Morphe patched apps (YT, YT Music, Reddit, etc.)
+            "app.revanced.",           // ReVanced Manager, ReVanced patched apps & ReVanced GmsCore
+            "com.mgoogle.android.gms", // MicroG / GmsCore
+            "org.microg.",             // MicroG
+            "com.termux",              // Termux & add-ons
+            "com.radolyn.ayugram",     // AyuGram
+            "org.telegram.messenger",  // Official Telegram direct APK
+            "org.thunderdog.challegram",
+            "org.fdroid.",             // F-Droid
+            "com.aurora.",             // Aurora Store / Droid
+            "dev.imranr.obtainium",    // Obtainium
+            "moe.shizuku.",            // Shizuku
+            "com.liskovsoft.",         // SmartTube
+            "eu.sisik.hackendebug",    // Bugjaeger
+            "com.brave.browser",
+            "org.mozilla.",
+            "org.videolan.vlc",
+            "com.x8bit.bitwarden",
+            "keepass2android.",
+            "com.kunzisoft.keepass",
+            "com.topjohnwu.magisk",
+            "me.weishu.kernelsu",
+            "com.whatsapp",
+            "com.spotify.music",
+            "com.google.android."
+        )
+
+        // High-risk Indian Banking / Govt / Telecom scam lure keywords
+        private data class LureRule(val keyword: String, val officialPrefixes: List<String>)
+
+        private val SCAM_LURE_RULES = listOf(
+            LureRule("mparivahan", listOf("com.nic.mparivahan")),
+            LureRule("parivahan", listOf("com.nic.mparivahan", "in.gov.parivahan")),
+            LureRule("echallan", listOf("com.nic.mparivahan", "in.gov.")),
+            LureRule("e-challan", listOf("com.nic.mparivahan", "in.gov.")),
+            LureRule("rto challan", listOf("com.nic.mparivahan")),
+            LureRule("traffic fine", listOf("com.nic.mparivahan")),
+            LureRule("myjio", listOf("com.jio.myjio")),
+            LureRule("telegram premium", listOf("org.telegram.")),
+            LureRule("google iptv", emptyList()),
+            LureRule("pm kisan", listOf("com.nic.project.pmkisan")),
+            LureRule("pmkisan", listOf("com.nic.project.pmkisan")),
+            LureRule("yono sbi", listOf("com.sbi.lotusintouch", "com.sbi.SBIFreedomPlus")),
+            LureRule("sbi yono", listOf("com.sbi.lotusintouch", "com.sbi.SBIFreedomPlus")),
+            LureRule("hdfc bank", listOf("com.snapwork.hdfc")),
+            LureRule("icici imobile", listOf("com.csam.icici.bank.imobile")),
+            LureRule("maadhaar", listOf("in.gov.uidai.mAadhaarPlus")),
+            LureRule("aadhaar", listOf("in.gov.uidai.")),
+            LureRule("digilocker", listOf("com.digilocker.android")),
+            LureRule("kyc update", emptyList()),
+            LureRule("fastag", listOf("com.ihmcl.", "com.paytm.", "com.npci."))
+        )
+
         // Well-known public AOSP testkey SHA-256 fingerprint
         private const val AOSP_TESTKEY_SHA256 =
             "A40DA80A59D170CAA950CF15C18C454D47A39B26989D8B640ECD745BA71BF5DC"
 
-        // Media extensions checked for magic-byte spoofing
+        // Image extensions checked for fake-image encrypted payload spoofing
         private val IMAGE_EXTENSIONS = setOf(".png", ".jpg", ".jpeg", ".webp", ".gif")
 
-        // Legitimate already-compressed formats skipped for raw entropy check
+        // Legitimate compressed/binary asset paths & extensions excluded from raw entropy alerts
         private val SKIP_ENTROPY_EXTENSIONS = setOf(
-            ".png", ".jpg", ".jpeg", ".webp", ".gif",
-            ".mp3", ".mp4", ".m4a", ".ogg", ".wav", ".webm", ".aac",
+            ".png", ".jpg", ".jpeg", ".webp", ".gif", ".ico", ".svg",
+            ".mp3", ".mp4", ".m4a", ".ogg", ".wav", ".webm", ".aac", ".flac",
             ".ttf", ".otf", ".woff", ".woff2", ".so", ".dex", ".arsc",
-            ".gz", ".zip", ".jar", ".xz", ".zst", ".br"
+            ".gz", ".zip", ".jar", ".xz", ".zst", ".br", ".7z", ".lz4", ".bz2",
+            ".imy", ".whl", ".pyc", ".tflite", ".onnx", ".pt", ".pb", ".bin",
+            ".wasm", ".pak", ".unity3d", ".bundle", ".db", ".sqlite", ".realm",
+            ".pdf", ".epub"
         )
 
-        // High-confidence trojan class markers observed in Indian banking trojan droppers
+        private val SAFE_ASSET_FOLDERS = listOf(
+            "assets/chaquopy/",
+            "assets/flutter_assets/",
+            "assets/dexopt/",
+            "assets/webkit/",
+            "assets/chromium",
+            "assets/fonts/",
+            "assets/locales/",
+            "assets/www/"
+        )
+
+        // High-confidence trojan class markers seen in Indian banking trojan droppers
         private val TROJAN_DEX_MARKERS = listOf(
             "LSvcGuard;",
             "/SvcGuard;"
@@ -73,19 +143,18 @@ class ScannerEngine(private val context: Context) {
 
         onProgress(5, "PASS 1/4: Reading installed apps...")
         onLog("==========================================", "#00E5FF")
-        onLog("  ANDROID TROJAN & DROPPER SCANNER v1.0", "#00E5FF")
+        onLog("  ANDROID TROJAN & DROPPER SCANNER v1.1", "#00E5FF")
         onLog("  Device: ${Build.MANUFACTURER} ${Build.MODEL} (Android ${Build.VERSION.RELEASE})", "#94A3B8")
         onLog("==========================================", "#00E5FF")
-        delay(220)
+        delay(180)
 
         // ------------------------------------------------------------------
-        // PASS 1: Enumerate user-installed apps & sideload status
+        // PASS 1: Enumerate user-installed apps & identify sideloaded/whitelisted apps
         // ------------------------------------------------------------------
         onLog("", "#94A3B8")
-        onLog("[PASS 1/4] Scanning user apps & install sources...", "#00E5FF")
+        onLog("[PASS 1/4] Reading user apps & install sources...", "#00E5FF")
 
         val allPackages = getInstalledPackagesCompat(pm)
-        // Exclude stock/preinstalled system apps (sideloaded trojans never have FLAG_SYSTEM)
         val userPackages = allPackages.filter { pkg ->
             val appInfo = pkg.applicationInfo ?: return@filter false
             if (pkg.packageName == context.packageName) return@filter false
@@ -94,24 +163,27 @@ class ScannerEngine(private val context: Context) {
 
         val sideloadedPackages = mutableSetOf<String>()
         val installerMap = mutableMapOf<String, String>()
+        var whitelistedCount = 0
 
         for (pkg in userPackages) {
             val installer = getInstallerPackageCompat(pm, pkg.packageName)
-            val isTrusted = installer != null && TRUSTED_INSTALLERS.contains(installer)
-            if (!isTrusted) {
+            val isTrustedStore = installer != null && TRUSTED_INSTALLERS.contains(installer)
+            if (!isTrustedStore) {
                 sideloadedPackages.add(pkg.packageName)
+            }
+            if (isWhitelistedPackage(pkg.packageName)) {
+                whitelistedCount++
             }
             installerMap[pkg.packageName] = friendlyInstallerName(installer)
         }
 
-        onLog("  -> User apps found : ${userPackages.size}", "#E2E8F0")
-        if (sideloadedPackages.isEmpty()) {
-            onLog("  -> Sideloaded apps : 0 (All from official stores)", "#00E676")
-        } else {
-            onLog("  -> Sideloaded apps : ${sideloadedPackages.size} (Will inspect deeply)", "#FFAB00")
+        onLog("  -> User apps scanned   : ${userPackages.size}", "#E2E8F0")
+        onLog("  -> Sideloaded apps     : ${sideloadedPackages.size} (not flagged unless malicious)", "#94A3B8")
+        if (whitelistedCount > 0) {
+            onLog("  -> Known safe mods/FOSS: $whitelistedCount (Morphe / ReVanced / trusted)", "#00E676")
         }
         onProgress(22, "PASS 2/4: Checking active Accessibility hooks...")
-        delay(220)
+        delay(180)
 
         // ------------------------------------------------------------------
         // PASS 2: Active Accessibility Services Audit
@@ -125,21 +197,26 @@ class ScannerEngine(private val context: Context) {
         } else {
             onLog("  -> Active Accessibility services: ${activeAccessibilityPkgs.size}", "#FFAB00")
             for (accPkg in activeAccessibilityPkgs) {
-                val tag = if (sideloadedPackages.contains(accPkg)) "SIDELOADED!" else "Store/System"
-                val col = if (sideloadedPackages.contains(accPkg)) "#FF5252" else "#CBD5E1"
+                val tag = when {
+                    isWhitelistedPackage(accPkg) -> "Trusted"
+                    sideloadedPackages.contains(accPkg) -> "SIDELOADED!"
+                    else -> "Play Store / System"
+                }
+                val col = if (tag == "SIDELOADED!") "#FF5252" else "#CBD5E1"
                 onLog("     * $accPkg [$tag]", col)
             }
         }
         onProgress(38, "PASS 3/4: Deep APK forensic inspection...")
-        delay(220)
+        delay(180)
 
         // ------------------------------------------------------------------
-        // PASS 3: Deep Forensic Inspection (Permissions, Certs, AXML, Entropy, DEX)
+        // PASS 3: High-Precision Forensic Inspection (Only Real Trojan Signals)
         // ------------------------------------------------------------------
         onLog("", "#94A3B8")
-        onLog("[PASS 3/4] Running deep APK forensics (Entropy, AXML, Keys, SvcGuard)...", "#00E5FF")
+        onLog("[PASS 3/4] Running deep APK forensics (AXML, Embedded APKs, SvcGuard, Lures)...", "#00E5FF")
 
         val mutableFindings = mutableListOf<AppFinding>()
+        val vtCandidateQueue = mutableListOf<Pair<AppFinding, Int>>()
         val totalToInspect = userPackages.size.coerceAtLeast(1)
 
         userPackages.forEachIndexed { idx, pkg ->
@@ -152,11 +229,13 @@ class ScannerEngine(private val context: Context) {
             }
 
             val isSideloaded = sideloadedPackages.contains(pkgName)
+            val isWhitelisted = isWhitelistedPackage(pkgName)
             val hasActiveAcc = activeAccessibilityPkgs.contains(pkgName)
-            val perms = pkg.requestedPermissions?.toSet() ?: emptySet()
 
+            val perms = pkg.requestedPermissions?.toSet() ?: emptySet()
             val hasInstallPerm = perms.contains("android.permission.REQUEST_INSTALL_PACKAGES")
             val hasQueryAll = perms.contains("android.permission.QUERY_ALL_PACKAGES")
+            val hasInternet = perms.contains("android.permission.INTERNET")
             val hasSmsPerm = perms.contains("android.permission.READ_SMS") ||
                 perms.contains("android.permission.RECEIVE_SMS")
             val hasOverlayPerm = perms.contains("android.permission.SYSTEM_ALERT_WINDOW")
@@ -167,7 +246,7 @@ class ScannerEngine(private val context: Context) {
                 it.permission == "android.permission.BIND_DEVICE_ADMIN"
             } == true
 
-            val needsDeepInspection = isSideloaded || hasActiveAcc || (hasInstallPerm && hasQueryAll)
+            val needsDeepInspection = isSideloaded || hasActiveAcc
             if (!needsDeepInspection) {
                 return@forEachIndexed
             }
@@ -175,94 +254,125 @@ class ScannerEngine(private val context: Context) {
             var score = 0
             val reasons = mutableListOf<String>()
 
-            if (isSideloaded) {
-                score += 12
-                reasons.add("Installed outside Play Store (${installerMap[pkgName]})")
-            }
-
-            if (hasActiveAcc && isSideloaded) {
-                score += 65
-                reasons.add("ACTIVE Accessibility Service ON (can read screen & steal bank OTPs)")
-            } else if (hasActiveAcc) {
-                reasons.add("Has active Accessibility Service enabled (verify you trust this app)")
-            }
-
-            if (isSideloaded && hasInstallPerm && hasQueryAll) {
-                score += 32
-                reasons.add("Stage-1 Dropper permission combo: can scan banking apps & install hidden APKs")
-            } else if (isSideloaded && hasInstallPerm) {
-                score += 15
-                reasons.add("Can prompt to install other APK files (REQUEST_INSTALL_PACKAGES)")
-            }
-
-            if (isSideloaded && hasSmsPerm) {
-                score += 32
-                reasons.add("Requests SMS access (can intercept bank OTP messages)")
-            }
-
-            if (isSideloaded && declaresAccService && !hasActiveAcc) {
-                score += 18
-                reasons.add("Contains Accessibility Service hook (currently off)")
-            }
-
-            if (isSideloaded && declaresDeviceAdmin) {
-                score += 24
-                reasons.add("Requests Device Admin (malware uses this to block uninstall)")
-            }
-
-            if (isSideloaded && hasOverlayPerm && (hasSmsPerm || declaresAccService || hasInstallPerm)) {
-                score += 14
-                reasons.add("Can draw fake login screens over banking apps (Overlay permission)")
-            }
-
-            // Signing certificate check (AOSP public testkey / debug key)
-            val certIssue = checkSigningCert(pkg)
-            if (certIssue != null) {
-                score += if (isSideloaded) 35 else 15
-                reasons.add(certIssue)
-            }
-
-            // Deep APK Zip analysis (AXML corruption, High-entropy assets, Embedded APK, SvcGuard)
+            // Inspect APK internals on disk (proof we actually read inside the APK!)
             var sha256 = ""
+            var isMorpheOrRevancedPatched = isWhitelisted
             val sourceDir = appInfo.sourceDir
+            var apkForensics = ApkForensicResult(0, emptyList(), false)
+
             if (!sourceDir.isNullOrBlank() && File(sourceDir).canRead()) {
-                val apkForensics = inspectApkFile(sourceDir, isSideloaded)
-                score += apkForensics.addedScore
-                reasons.addAll(apkForensics.findings)
-                if (isSideloaded || score >= 25) {
-                    sha256 = computeFileSha256(File(sourceDir))
+                apkForensics = inspectApkFile(
+                    sourcePath = sourceDir,
+                    isSideloaded = isSideloaded,
+                    isWhitelisted = isWhitelisted,
+                    hasDropperPerms = hasInstallPerm && hasQueryAll
+                )
+                if (apkForensics.looksLikePatchedMod) {
+                    isMorpheOrRevancedPatched = true
                 }
             }
 
+            // Always apply confirmed trojan DEX markers (SvcGuard) & malformed AXML even if whitelisted
+            score += apkForensics.addedScore
+            reasons.addAll(apkForensics.findings)
+
+            // Skip benign sideload heuristics for whitelisted FOSS / Morphe / ReVanced apps
+            if (!isMorpheOrRevancedPatched) {
+                // 1. Sideloaded app with ACTIVE Accessibility Service ON (classic screen/OTP spyware)
+                if (isSideloaded && hasActiveAcc) {
+                    score += 75
+                    reasons.add("ACTIVE Accessibility Service ON on a sideloaded app (can read screen & steal bank OTPs)")
+                }
+
+                // 2. Indian Govt / Banking / Telecom Scam Lure Impersonation
+                val lureWarning = checkScamLureImpersonation(appName, pkgName, isSideloaded)
+                if (lureWarning != null) {
+                    score += 55
+                    reasons.add(lureWarning)
+                }
+
+                // 3. Sideloaded SMS / OTP Stealer Combination
+                if (isSideloaded && hasSmsPerm && hasInternet) {
+                    score += 40
+                    reasons.add("Sideloaded app requests SMS + Internet access (can silently forward bank OTPs)")
+                    if (declaresAccService) {
+                        score += 25
+                        reasons.add("Also contains an Accessibility Service hook")
+                    }
+                    if (declaresDeviceAdmin) {
+                        score += 25
+                        reasons.add("Also requests Device Admin (malware uses this to block uninstall)")
+                    }
+                    if (hasOverlayPerm) {
+                        score += 15
+                        reasons.add("Also requests Screen Overlay (can draw fake bank login screens)")
+                    }
+                } else if (isSideloaded && declaresDeviceAdmin && (declaresAccService || hasInstallPerm)) {
+                    score += 35
+                    reasons.add("Sideloaded app combines Device Admin with install/Accessibility hooks")
+                }
+
+                // 4. Public AOSP TestKey Certificate (only risky when paired with dropper/SMS/lure/AXML)
+                val certIssue = checkSigningCert(pkg)
+                if (certIssue != null && isSideloaded) {
+                    val hasRiskyBehavior = hasSmsPerm || declaresAccService || declaresDeviceAdmin ||
+                        (hasInstallPerm && hasQueryAll) || score > 0
+                    if (hasRiskyBehavior) {
+                        score += 35
+                        reasons.add(certIssue)
+                    }
+                }
+
+                // 5. Stage-1 Dropper permission combo ONLY adds context when paired with real evidence
+                if (isSideloaded && hasInstallPerm && hasQueryAll && score >= 35) {
+                    score += 15
+                    reasons.add("Also holds Stage-1 Dropper permissions (can scan banking apps & install hidden APKs)")
+                }
+            }
+
+            // Compute SHA-256 for flagged apps (or top suspicious sideloaded apps if VirusTotal key provided)
+            val shouldHashForVt = !vtApiKey.isNullOrBlank() && isSideloaded && !isMorpheOrRevancedPatched &&
+                (score >= 30 || hasSmsPerm || declaresAccService || (hasInstallPerm && hasQueryAll))
+
+            if ((score >= 50 || shouldHashForVt) && !sourceDir.isNullOrBlank() && File(sourceDir).canRead()) {
+                sha256 = computeFileSha256(File(sourceDir))
+            }
+
             val level = when {
-                score >= 70 -> RiskLevel.CRITICAL
-                score >= 42 -> RiskLevel.HIGH
-                isSideloaded || score >= 18 -> RiskLevel.MEDIUM
+                score >= 75 -> RiskLevel.CRITICAL
+                score >= 50 -> RiskLevel.HIGH
                 else -> RiskLevel.SAFE
             }
 
             if (level != RiskLevel.SAFE) {
-                mutableFindings.add(
-                    AppFinding(
-                        appName = appName,
-                        packageName = pkgName,
-                        installerLabel = installerMap[pkgName] ?: "Unknown",
-                        isSideloaded = isSideloaded,
-                        hasActiveAccessibility = hasActiveAcc,
-                        riskScore = score,
-                        riskLevel = level,
-                        reasons = reasons,
-                        sha256 = sha256
-                    )
+                val finding = AppFinding(
+                    appName = appName,
+                    packageName = pkgName,
+                    installerLabel = installerMap[pkgName] ?: "Unknown",
+                    isSideloaded = isSideloaded,
+                    hasActiveAccessibility = hasActiveAcc,
+                    riskScore = score,
+                    riskLevel = level,
+                    reasons = reasons,
+                    sha256 = sha256
                 )
-
-                val color = when (level) {
-                    RiskLevel.CRITICAL -> "#FF5252"
-                    RiskLevel.HIGH -> "#FF7043"
-                    RiskLevel.MEDIUM -> "#FFAB00"
-                    RiskLevel.SAFE -> "#00E676"
-                }
+                mutableFindings.add(finding)
+                val color = if (level == RiskLevel.CRITICAL) "#FF5252" else "#FF7043"
                 onLog("  [${level.name}] $appName ($pkgName) — Score: $score", color)
+            } else if (shouldHashForVt && sha256.isNotEmpty()) {
+                // Keep as candidate for optional VirusTotal verification without false-flagging offline
+                val candidate = AppFinding(
+                    appName = appName,
+                    packageName = pkgName,
+                    installerLabel = installerMap[pkgName] ?: "Unknown",
+                    isSideloaded = isSideloaded,
+                    hasActiveAccessibility = hasActiveAcc,
+                    riskScore = score,
+                    riskLevel = RiskLevel.SAFE,
+                    reasons = reasons,
+                    sha256 = sha256
+                )
+                vtCandidateQueue.add(candidate to score)
             }
 
             val pct = 38 + ((idx + 1) * 42 / totalToInspect)
@@ -270,20 +380,19 @@ class ScannerEngine(private val context: Context) {
         }
 
         if (mutableFindings.isEmpty()) {
-            onLog("  -> No suspicious sideloaded APKs or dropper artifacts found.", "#00E676")
+            onLog("  -> No trojan or dropper indicators found offline.", "#00E676")
         }
 
         // ------------------------------------------------------------------
-        // PASS 4: VPN Check + Optional VirusTotal API v3 Cloud Lookup
+        // PASS 4: VPN Check + Optional VirusTotal API v3 Verification
         // ------------------------------------------------------------------
-        onProgress(84, "PASS 4/4: Checking VPN & cloud threat intelligence...")
+        onProgress(84, "PASS 4/4: Checking VPN & cloud verification...")
         onLog("", "#94A3B8")
         onLog("[PASS 4/4] Checking active VPN tunnel & VirusTotal status...", "#00E5FF")
 
         val vpnActive = isVpnActive()
         if (vpnActive) {
-            onLog("  [!] Active VPN detected — verify you turned it on yourself.", "#FFAB00")
-            onLog("      (Banking trojans like SvcGuard use fake VPNs to block Play Protect)", "#94A3B8")
+            onLog("  [i] Active VPN detected — make sure it is a VPN you turned on yourself.", "#FFAB00")
         } else {
             onLog("  -> Active VPN tunnel : None detected", "#00E676")
         }
@@ -291,74 +400,85 @@ class ScannerEngine(private val context: Context) {
         var vtCheckedCount = 0
         val cleanKey = vtApiKey?.trim().orEmpty()
         if (cleanKey.isNotEmpty()) {
-            val candidates = mutableFindings
-                .filter { it.sha256.isNotEmpty() }
-                .sortedByDescending { it.riskScore }
+            val allToCheck = (mutableFindings.filter { it.sha256.isNotEmpty() } +
+                vtCandidateQueue.sortedByDescending { it.second }.map { it.first })
+                .distinctBy { it.packageName }
                 .take(4)
 
-            if (candidates.isEmpty()) {
-                onLog("  -> VirusTotal: No suspicious APK hashes needed lookup.", "#00E676")
+            if (allToCheck.isEmpty()) {
+                onLog("  -> VirusTotal: No unverified sideloaded apps needed cloud check.", "#00E676")
             } else {
-                onLog("  -> VirusTotal: Checking top ${candidates.size} suspicious APK hash(es)...", "#00E5FF")
-                for ((i, finding) in candidates.withIndex()) {
-                    onProgress(86 + (i * 3), "VirusTotal check (${i + 1}/${candidates.size}): ${finding.appName}")
-                    val vt = VirusTotalClient.lookupSha256(finding.sha256, cleanKey)
+                onLog("  -> VirusTotal: Verifying ${allToCheck.size} APK hash(es) with 70+ AV engines...", "#00E5FF")
+                for ((i, item) in allToCheck.withIndex()) {
+                    onProgress(86 + (i * 3), "VirusTotal (${i + 1}/${allToCheck.size}): ${item.appName}")
+                    val vt = VirusTotalClient.lookupSha256(item.sha256, cleanKey)
                     vtCheckedCount++
 
                     when (vt.status) {
                         VtStatus.FOUND -> {
-                            val updatedReasons = finding.reasons.toMutableList()
-                            var updatedScore = finding.riskScore
-                            val summaryText = if (vt.malicious > 0) {
-                                updatedScore += 80
-                                updatedReasons.add(0, "VirusTotal CONFIRMED MALWARE: ${vt.malicious}/${vt.totalEngines} engines flagged it")
-                                "MALICIOUS (${vt.malicious}/${vt.totalEngines} engines)"
-                            } else if (vt.suspicious > 0) {
-                                updatedScore += 25
-                                updatedReasons.add("VirusTotal flagged suspicious (${vt.suspicious} engines)")
-                                "Suspicious (${vt.suspicious}/${vt.totalEngines} engines)"
+                            val updatedReasons = item.reasons.toMutableList()
+                            var updatedScore = item.riskScore
+                            val summaryText: String
+
+                            if (vt.malicious >= 3) {
+                                updatedScore += 90
+                                updatedReasons.add(0, "VirusTotal CONFIRMED MALWARE: ${vt.malicious}/${vt.totalEngines} security engines flagged it")
+                                summaryText = "MALICIOUS (${vt.malicious}/${vt.totalEngines} engines)"
+                            } else if (vt.malicious in 1..2) {
+                                updatedScore += 35
+                                updatedReasons.add("VirusTotal low-confidence warning (${vt.malicious}/${vt.totalEngines} engines)")
+                                summaryText = "Low-confidence flag (${vt.malicious}/${vt.totalEngines} engines)"
                             } else {
-                                "Clean on VirusTotal (0/${vt.totalEngines} engines)"
+                                summaryText = "Clean on VirusTotal (0/${vt.totalEngines} engines)"
                             }
 
                             val newLevel = when {
-                                updatedScore >= 70 -> RiskLevel.CRITICAL
-                                updatedScore >= 42 -> RiskLevel.HIGH
-                                else -> finding.riskLevel
+                                updatedScore >= 75 -> RiskLevel.CRITICAL
+                                updatedScore >= 50 -> RiskLevel.HIGH
+                                else -> RiskLevel.SAFE
                             }
 
-                            val idxInList = mutableFindings.indexOfFirst { it.packageName == finding.packageName }
-                            if (idxInList >= 0) {
-                                mutableFindings[idxInList] = finding.copy(
+                            val existingIdx = mutableFindings.indexOfFirst { it.packageName == item.packageName }
+                            if (existingIdx >= 0) {
+                                mutableFindings[existingIdx] = item.copy(
                                     riskScore = updatedScore,
                                     riskLevel = newLevel,
                                     reasons = updatedReasons,
                                     vtSummary = summaryText
                                 )
-                            }
-
-                            val vtColor = if (vt.malicious > 0) "#FF5252" else "#00E676"
-                            onLog("     * ${finding.appName}: $summaryText", vtColor)
-                        }
-                        VtStatus.NOT_FOUND -> {
-                            val idxInList = mutableFindings.indexOfFirst { it.packageName == finding.packageName }
-                            if (idxInList >= 0) {
-                                mutableFindings[idxInList] = finding.copy(
-                                    vtSummary = "Not found in VirusTotal database (fresh/private APK)"
+                            } else if (newLevel != RiskLevel.SAFE) {
+                                mutableFindings.add(
+                                    item.copy(
+                                        riskScore = updatedScore,
+                                        riskLevel = newLevel,
+                                        reasons = updatedReasons,
+                                        vtSummary = summaryText
+                                    )
                                 )
                             }
-                            onLog("     * ${finding.appName}: Not in VirusTotal DB (fresh or custom APK)", "#FFAB00")
+
+                            val vtColor = if (vt.malicious >= 3) "#FF5252" else if (vt.malicious > 0) "#FFAB00" else "#00E676"
+                            onLog("     * ${item.appName}: $summaryText", vtColor)
+                        }
+                        VtStatus.NOT_FOUND -> {
+                            val existingIdx = mutableFindings.indexOfFirst { it.packageName == item.packageName }
+                            if (existingIdx >= 0) {
+                                mutableFindings[existingIdx] = item.copy(
+                                    vtSummary = "Not yet in VirusTotal DB (fresh/unknown APK)"
+                                )
+                            }
+                            onLog("     * ${item.appName}: Not in VirusTotal DB yet", "#94A3B8")
                         }
                         VtStatus.UNAUTHORIZED -> {
-                            onLog("  [!] VirusTotal API key was rejected (401). Continuing with offline results.", "#FF5252")
+                            onLog("  [!] VirusTotal API key was rejected (401). Showing offline results.", "#FF5252")
                             break
                         }
                         VtStatus.RATE_LIMITED -> {
-                            onLog("  [!] VirusTotal free rate limit reached. Stopping cloud lookups.", "#FFAB00")
+                            onLog("  [!] VirusTotal free rate limit reached. Showing results gathered so far.", "#FFAB00")
                             break
                         }
                         VtStatus.ERROR -> {
-                            onLog("     * ${finding.appName}: VT lookup skipped (${vt.message})", "#94A3B8")
+                            onLog("     * ${item.appName}: VT lookup skipped (${vt.message})", "#94A3B8")
                         }
                     }
                 }
@@ -367,15 +487,16 @@ class ScannerEngine(private val context: Context) {
             onLog("  -> VirusTotal: Skipped (Offline Scan Mode)", "#94A3B8")
         }
 
-        val sortedFindings = mutableFindings.sortedByDescending { it.riskScore }
+        val sortedFindings = mutableFindings
+            .filter { it.riskLevel != RiskLevel.SAFE }
+            .sortedByDescending { it.riskScore }
+
         val criticalCount = sortedFindings.count { it.riskLevel == RiskLevel.CRITICAL }
         val highCount = sortedFindings.count { it.riskLevel == RiskLevel.HIGH }
-        val mediumCount = sortedFindings.count { it.riskLevel == RiskLevel.MEDIUM }
 
         val overall = when {
             criticalCount > 0 -> RiskLevel.CRITICAL
             highCount > 0 -> RiskLevel.HIGH
-            mediumCount > 0 -> RiskLevel.MEDIUM
             else -> RiskLevel.SAFE
         }
 
@@ -385,22 +506,21 @@ class ScannerEngine(private val context: Context) {
         val verdictColor = when (overall) {
             RiskLevel.CRITICAL -> "#FF5252"
             RiskLevel.HIGH -> "#FF7043"
-            RiskLevel.MEDIUM -> "#FFAB00"
             RiskLevel.SAFE -> "#00E676"
         }
         onLog("  SCAN COMPLETE in ${String.format(Locale.US, "%.1f", durationSec)}s — VERDICT: ${overall.name}", verdictColor)
         onLog("==========================================", "#00E5FF")
         onProgress(100, "Scan Complete")
-        delay(260)
+        delay(220)
 
         return ScanSummary(
             totalUserApps = userPackages.size,
             sideloadedCount = sideloadedPackages.size,
+            whitelistedCount = whitelistedCount,
             activeAccessibilityCount = activeAccessibilityPkgs.size,
             vpnActive = vpnActive,
             criticalCount = criticalCount,
             highCount = highCount,
-            mediumCount = mediumCount,
             overallVerdict = overall,
             findings = sortedFindings,
             scanDurationSec = durationSec,
@@ -408,22 +528,59 @@ class ScannerEngine(private val context: Context) {
         )
     }
 
+    private fun isWhitelistedPackage(pkgName: String): Boolean {
+        val lower = pkgName.lowercase(Locale.US)
+        return TRUSTED_PACKAGE_PREFIXES.any { lower == it || lower.startsWith(it) }
+    }
+
+    private fun checkScamLureImpersonation(appName: String, pkgName: String, isSideloaded: Boolean): String? {
+        if (!isSideloaded) return null
+        val nameLower = appName.lowercase(Locale.US)
+        val pkgLower = pkgName.lowercase(Locale.US)
+        for (rule in SCAM_LURE_RULES) {
+            if (nameLower.contains(rule.keyword) || pkgLower.contains(rule.keyword.replace(" ", ""))) {
+                val isOfficial = rule.officialPrefixes.any { pkgLower.startsWith(it.lowercase(Locale.US)) }
+                if (!isOfficial) {
+                    return "Fake app lure: pretends to be "${appName}" but was installed outside Play Store with unofficial package ($pkgName)"
+                }
+            }
+        }
+        return null
+    }
+
     private data class ApkForensicResult(
         val addedScore: Int,
-        val findings: List<String>
+        val findings: List<String>,
+        val looksLikePatchedMod: Boolean
     )
 
-    private fun inspectApkFile(sourcePath: String, isSideloaded: Boolean): ApkForensicResult {
+    private fun inspectApkFile(
+        sourcePath: String,
+        isSideloaded: Boolean,
+        isWhitelisted: Boolean,
+        hasDropperPerms: Boolean
+    ): ApkForensicResult {
         var score = 0
         val notes = mutableListOf<String>()
+        var detectedModSignature = false
 
         try {
             ZipFile(sourcePath).use { zip ->
+                // Check if APK contains Morphe or ReVanced patch metadata (so user-renamed Morphe apps stay whitelisted)
+                if (zip.getEntry("assets/morphe/") != null ||
+                    zip.getEntry("assets/revanced/") != null ||
+                    zip.getEntry("META-INF/MORPHE.SF") != null ||
+                    zip.getEntry("META-INF/REVANCED.SF") != null
+                ) {
+                    detectedModSignature = true
+                }
+
+                // 1. Check AndroidManifest.xml for intentional AXML corruption (anti-apktool banking dropper evasion)
                 val manifestEntry = zip.getEntry("AndroidManifest.xml")
-                if (manifestEntry != null) {
+                if (manifestEntry != null && isSideloaded && !isWhitelisted) {
                     val manifestBytes = zip.getInputStream(manifestEntry).use { it.readBytes() }
                     if (isAxmlMalformed(manifestBytes)) {
-                        score += 40
+                        score += 55
                         notes.add("Corrupted AndroidManifest.xml structure (anti-analysis evasion used by banking droppers)")
                     }
                 }
@@ -439,49 +596,63 @@ class ScannerEngine(private val context: Context) {
                     if (entry.isDirectory) continue
                     val nameLower = entry.name.lowercase(Locale.US)
 
-                    if (!foundSvcGuard && nameLower.startsWith("classes") && nameLower.endsWith(".dex") && entry.size <= 16_000_000L) {
-                        if (streamContainsMarker(zip, entry, TROJAN_DEX_MARKERS)) {
+                    // Check DEX files for high-confidence banking trojan markers (SvcGuard) & Morphe patch class markers
+                    if (nameLower.startsWith("classes") && nameLower.endsWith(".dex") && entry.size <= 16_000_000L) {
+                        if (!foundSvcGuard && streamContainsMarker(zip, entry, TROJAN_DEX_MARKERS)) {
                             foundSvcGuard = true
-                            score += 65
-                            notes.add("Known banking trojan background service marker (SvcGuard) found inside code")
+                            score += 80
+                            notes.add("Confirmed banking trojan background service (SvcGuard) found inside app code")
+                        }
+                        if (!detectedModSignature && isSideloaded && streamContainsMarker(zip, entry, listOf("Lapp/morphe/", "Lapp/revanced/"))) {
+                            detectedModSignature = true
                         }
                     }
 
-                    if (isSideloaded && nameLower.startsWith("assets/") && entry.size >= 32_768L) {
+                    // Skip asset heuristics for trusted/modded apps
+                    if (!isSideloaded || isWhitelisted || detectedModSignature) continue
+
+                    // Check assets/ for real hidden APKs, disguised fake images, or encrypted dropper blobs
+                    if (nameLower.startsWith("assets/") && entry.size >= 32_768L) {
+                        if (SAFE_ASSET_FOLDERS.any { nameLower.startsWith(it) }) continue
+
                         val sample = readSampleBytes(zip, entry, 131_072)
-                        if (sample.size >= 16) {
-                            if (!foundEmbeddedApk &&
-                                sample[0] == 0x50.toByte() &&
-                                sample[1] == 0x4B.toByte() &&
-                                sample[2] == 0x03.toByte() &&
-                                sample[3] == 0x04.toByte() &&
-                                !nameLower.endsWith(".zip") &&
-                                !nameLower.endsWith(".jar")
-                            ) {
+                        if (sample.size < 16) continue
+
+                        val isZipHeader = sample[0] == 0x50.toByte() &&
+                            sample[1] == 0x4B.toByte() &&
+                            sample[2] == 0x03.toByte() &&
+                            sample[3] == 0x04.toByte()
+
+                        // Only flag ZIP inside assets if it ACTUALLY contains an Android APK (AndroidManifest.xml or classes.dex)!
+                        if (isZipHeader) {
+                            if (!foundEmbeddedApk && zipEntryContainsAndroidApk(zip, entry)) {
                                 foundEmbeddedApk = true
-                                score += 45
-                                notes.add("Hidden APK/ZIP payload embedded inside assets (${entry.name})")
+                                score += 75
+                                notes.add("Hidden Stage-2 APK payload embedded inside assets (${entry.name})")
                             }
+                            // Do NOT double-count normal ZIP asset bundles (like Chaquopy/Python) as encrypted blobs!
+                            continue
+                        }
 
-                            val entropy = shannonEntropy(sample)
-                            val ext = nameLower.substringAfterLast('/', "").let { fn ->
-                                val dot = fn.lastIndexOf('.')
-                                if (dot >= 0) fn.substring(dot) else ""
-                            }
+                        val entropy = shannonEntropy(sample)
+                        val ext = nameLower.substringAfterLast('/', "").let { fn ->
+                            val dot = fn.lastIndexOf('.')
+                            if (dot >= 0) fn.substring(dot) else ""
+                        }
 
-                            if (!foundDisguisedImage && IMAGE_EXTENSIONS.contains(ext) && !hasValidImageMagic(sample) && entropy >= 7.85) {
-                                foundDisguisedImage = true
-                                score += 45
-                                notes.add(
-                                    "Disguised encrypted payload pretending to be an image (${entry.name}, entropy ${String.format(Locale.US, "%.2f", entropy)}/8.0)"
-                                )
-                            } else if (!foundEncryptedAsset && !SKIP_ENTROPY_EXTENSIONS.contains(ext) && entropy >= 7.92) {
-                                foundEncryptedAsset = true
-                                score += 35
-                                notes.add(
-                                    "Encrypted high-entropy dropper asset detected (${entry.name}, entropy ${String.format(Locale.US, "%.2f", entropy)}/8.0)"
-                                )
-                            }
+                        // Disguised image extension whose header isn't a real image + high entropy
+                        if (!foundDisguisedImage && IMAGE_EXTENSIONS.contains(ext) && !hasValidImageMagic(sample) && entropy >= 7.90) {
+                            foundDisguisedImage = true
+                            score += 55
+                            notes.add(
+                                "Disguised encrypted payload pretending to be an image (${entry.name}, entropy ${String.format(Locale.US, "%.2f", entropy)}/8.0)"
+                            )
+                        } else if (!foundEncryptedAsset && hasDropperPerms && !SKIP_ENTROPY_EXTENSIONS.contains(ext) && entropy >= 7.96) {
+                            foundEncryptedAsset = true
+                            score += 40
+                            notes.add(
+                                "High-entropy encrypted dropper payload inside assets (${entry.name}, entropy ${String.format(Locale.US, "%.2f", entropy)}/8.0)"
+                            )
                         }
                     }
                 }
@@ -490,7 +661,30 @@ class ScannerEngine(private val context: Context) {
             // Skip unreadable APKs safely
         }
 
-        return ApkForensicResult(score, notes)
+        // If SvcGuard was found, never allow mod marker to hide it!
+        val effectiveMod = detectedModSignature && notes.none { it.contains("SvcGuard") }
+        return ApkForensicResult(score, notes, effectiveMod)
+    }
+
+    private fun zipEntryContainsAndroidApk(outerZip: ZipFile, innerEntry: ZipEntry): Boolean {
+        return try {
+            var hasManifest = false
+            var hasDex = false
+            ZipInputStream(outerZip.getInputStream(innerEntry)).use { zis ->
+                var count = 0
+                while (count < 400) {
+                    val sub = zis.nextEntry ?: break
+                    val subName = sub.name
+                    if (subName == "AndroidManifest.xml") hasManifest = true
+                    if (subName == "classes.dex") hasDex = true
+                    if (hasManifest || hasDex) return true
+                    count++
+                }
+            }
+            false
+        } catch (_: Exception) {
+            false
+        }
     }
 
     private fun isAxmlMalformed(bytes: ByteArray): Boolean {
@@ -502,10 +696,10 @@ class ScannerEngine(private val context: Context) {
 
         if (resType != 0x0003) return true
         if (headerSize != 0x0008) return true
-        if (declaredSize < 16 || declaredSize > bytes.size + 64L) return true
+        if (declaredSize < 16 || declaredSize > bytes.size + 1024L) return true
 
         val nextType = buf.short.toInt() and 0xFFFF
-        if (nextType != 0x0001) return true
+        if (nextType != 0x0001 && nextType != 0x0180) return true
         return false
     }
 
@@ -605,7 +799,7 @@ class ScannerEngine(private val context: Context) {
                 val raw = sig.toByteArray()
                 val shaHex = md.digest(raw).joinToString("") { "%02X".format(it) }
                 if (shaHex == AOSP_TESTKEY_SHA256) {
-                    return "Signed with generic public Android test key (common in fake trojan APKs)"
+                    return "Signed with generic public Android test key (commonly used by fake banking trojan APKs)"
                 }
                 val cert = cf.generateCertificate(ByteArrayInputStream(raw)) as? X509Certificate
                 val subject = cert?.subjectX500Principal?.name.orEmpty()

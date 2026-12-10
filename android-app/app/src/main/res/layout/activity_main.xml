@@ -240,7 +240,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
                     android:gravity="center"
-                    android:text="No runtime permissions needed • OEM system apps verified automatically"
+                    android:text="Saves nothing to storage • Never uploads files or app lists"
                     android:textColor="#64748B"
                     android:textSize="11sp" />
             </LinearLayout>
@@ -301,7 +301,7 @@
                 </ScrollView>
             </LinearLayout>
 
-            <!-- STATE 3: VERDICT & ONE-TAP ACTION CARDS -->
+            <!-- STATE 3: VERDICT & 4 INTERACTIVE TAPPABLE BOXES -->
             <LinearLayout
                 android:id="@+id/layoutResults"
                 android:layout_width="match_parent"
@@ -337,18 +337,24 @@
                         android:textSize="13.5sp" />
                 </LinearLayout>
 
+                <!-- 4 Tappable Stat Boxes -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
                     android:orientation="horizontal">
 
+                    <!-- BOX 1: APPS -> Opens Android All Apps Settings -->
                     <LinearLayout
+                        android:id="@+id/boxStatApps"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_marginEnd="4dp"
                         android:layout_weight="1"
                         android:background="@drawable/bg_card"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:foreground="?attr/selectableItemBackground"
                         android:gravity="center"
                         android:orientation="vertical"
                         android:padding="10dp">
@@ -365,18 +371,23 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Apps"
+                            android:text="Apps ↗"
                             android:textColor="@color/text_secondary"
                             android:textSize="11sp" />
                     </LinearLayout>
 
+                    <!-- BOX 2: SIDELOAD -> Opens Sideloaded Apps List -->
                     <LinearLayout
+                        android:id="@+id/boxStatSideload"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="4dp"
                         android:layout_marginEnd="4dp"
                         android:layout_weight="1"
                         android:background="@drawable/bg_card"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:foreground="?attr/selectableItemBackground"
                         android:gravity="center"
                         android:orientation="vertical"
                         android:padding="10dp">
@@ -398,13 +409,18 @@
                             android:textSize="11sp" />
                     </LinearLayout>
 
+                    <!-- BOX 3: ACCESS. -> Opens Active Accessibility Apps List -->
                     <LinearLayout
+                        android:id="@+id/boxStatAcc"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="4dp"
                         android:layout_marginEnd="4dp"
                         android:layout_weight="1"
                         android:background="@drawable/bg_card"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:foreground="?attr/selectableItemBackground"
                         android:gravity="center"
                         android:orientation="vertical"
                         android:padding="10dp">
@@ -426,12 +442,17 @@
                             android:textSize="11sp" />
                     </LinearLayout>
 
+                    <!-- BOX 4: THREATS -> Opens Detected Trojans / Threats List -->
                     <LinearLayout
+                        android:id="@+id/boxStatThreats"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="4dp"
                         android:layout_weight="1"
-                        android:background="@drawable/bg_card"
+                        android:background="@drawable/bg_card_selected"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:foreground="?attr/selectableItemBackground"
                         android:gravity="center"
                         android:orientation="vertical"
                         android:padding="10dp">
@@ -454,10 +475,19 @@
                     </LinearLayout>
                 </LinearLayout>
 
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:gravity="center"
+                    android:text="Tap any box above to open Settings or inspect its apps"
+                    android:textColor="#64748B"
+                    android:textSize="11sp" />
+
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
+                    android:layout_marginTop="10dp"
                     android:orientation="horizontal">
 
                     <com.google.android.material.button.MaterialButton
@@ -491,7 +521,7 @@
                     android:id="@+id/tvFindingsHeader"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
+                    android:layout_marginTop="14dp"
                     android:layout_marginBottom="8dp"
                     android:text="Detected Threats"
                     android:textColor="@color/text_primary"

@@ -2,19 +2,16 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Read installed apps list (install-time only, no runtime popup) -->
+    <!-- Read installed apps list (install-time only, no runtime popup, no storage writes) -->
     <uses-permission
         android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission" />
 
-    <!-- Optional VirusTotal API v3 hash lookup (only used when user taps YES) -->
+    <!-- Optional VirusTotal API v3 hash-only lookup (only used when user taps YES) -->
     <uses-permission android:name="android.permission.INTERNET" />
 
     <!-- Check if an active VPN tunnel is running -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-
-    <!-- Allow 1-tap launch of Android's native uninstall confirmation dialog -->
-    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
 
     <application
         android:allowBackup="false"

@@ -2,6 +2,7 @@
 <resources>
     <color name="bg_dark">#0B1120</color>
     <color name="bg_card">#151E32</color>
+    <color name="bg_card_active">#1B2844</color>
     <color name="bg_terminal">#060A13</color>
     <color name="border_subtle">#24314A</color>
     <color name="text_primary">#F8FAFC</color>

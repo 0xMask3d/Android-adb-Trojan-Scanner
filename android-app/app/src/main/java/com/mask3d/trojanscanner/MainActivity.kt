@@ -39,6 +39,12 @@ class MainActivity : AppCompatActivity() {
         private const val VT_API_URL = "https://www.virustotal.com/gui/my-apikey"
     }
 
+    private enum class ResultTab {
+        SIDELOAD,
+        ACCESSIBILITY,
+        THREATS
+    }
+
     private lateinit var rootContainer: View
     private lateinit var rootScroll: ScrollView
     private lateinit var rootContent: LinearLayout
@@ -64,10 +70,17 @@ class MainActivity : AppCompatActivity() {
     private lateinit var cardVerdict: View
     private lateinit var tvVerdictTitle: TextView
     private lateinit var tvVerdictSubtitle: TextView
+
+    private lateinit var boxStatApps: LinearLayout
+    private lateinit var boxStatSideload: LinearLayout
+    private lateinit var boxStatAcc: LinearLayout
+    private lateinit var boxStatThreats: LinearLayout
+
     private lateinit var tvStatApps: TextView
     private lateinit var tvStatSideload: TextView
     private lateinit var tvStatAcc: TextView
     private lateinit var tvStatThreats: TextView
+
     private lateinit var tvFindingsHeader: TextView
     private lateinit var containerFindings: LinearLayout
     private lateinit var btnToggleLog: MaterialButton
@@ -77,6 +90,7 @@ class MainActivity : AppCompatActivity() {
     private val terminalBuilder = SpannableStringBuilder()
     private val plainLogLines = mutableListOf<String>()
     private var lastSummary: ScanSummary? = null
+    private var activeTab: ResultTab = ResultTab.THREATS
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -95,8 +109,6 @@ class MainActivity : AppCompatActivity() {
             isAppearanceLightNavigationBars = false
         }
 
-        // Apply system-bar & display-cutout padding to the OUTER container (outside ScrollView)
-        // so scrolled content NEVER slides behind the clock, notch, or battery bar!
         val outer = findViewById<View>(R.id.rootContainer)
         val extraTop = (8 * resources.displayMetrics.density).toInt()
         val extraBottom = (12 * resources.displayMetrics.density).toInt()
@@ -138,10 +150,17 @@ class MainActivity : AppCompatActivity() {
         cardVerdict = findViewById(R.id.cardVerdict)
         tvVerdictTitle = findViewById(R.id.tvVerdictTitle)
         tvVerdictSubtitle = findViewById(R.id.tvVerdictSubtitle)
+
+        boxStatApps = findViewById(R.id.boxStatApps)
+        boxStatSideload = findViewById(R.id.boxStatSideload)
+        boxStatAcc = findViewById(R.id.boxStatAcc)
+        boxStatThreats = findViewById(R.id.boxStatThreats)
+
         tvStatApps = findViewById(R.id.tvStatApps)
         tvStatSideload = findViewById(R.id.tvStatSideload)
         tvStatAcc = findViewById(R.id.tvStatAcc)
         tvStatThreats = findViewById(R.id.tvStatThreats)
+
         tvFindingsHeader = findViewById(R.id.tvFindingsHeader)
         containerFindings = findViewById(R.id.containerFindings)
         btnToggleLog = findViewById(R.id.btnToggleLog)
@@ -175,8 +194,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         btnGetKeyHome.setOnClickListener {
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(VT_API_URL))
-            startActivity(intent)
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(VT_API_URL)))
         }
 
         btnPasteKey.setOnClickListener {
@@ -203,6 +221,32 @@ class MainActivity : AppCompatActivity() {
             startScan(vtApiKey = key)
         }
 
+        // ------------------------------------------------------------------
+        // Interactive 4-Box Controls
+        // ------------------------------------------------------------------
+        // Box 1: Apps -> Open Android Settings All Installed Apps
+        boxStatApps.setOnClickListener {
+            openAndroidAllAppsSettings()
+        }
+
+        // Box 2: Sideload -> Show Sideloaded Apps list with individual Uninstall (App Info) buttons
+        boxStatSideload.setOnClickListener {
+            val summary = lastSummary ?: return@setOnClickListener
+            selectResultTab(summary, ResultTab.SIDELOAD)
+        }
+
+        // Box 3: Access. -> Show Active Accessibility Apps list with individual Uninstall (App Info) buttons
+        boxStatAcc.setOnClickListener {
+            val summary = lastSummary ?: return@setOnClickListener
+            selectResultTab(summary, ResultTab.ACCESSIBILITY)
+        }
+
+        // Box 4: Threats -> Show Detected Trojans / Suspicious Apps list with individual Uninstall (App Info) buttons
+        boxStatThreats.setOnClickListener {
+            val summary = lastSummary ?: return@setOnClickListener
+            selectResultTab(summary, ResultTab.THREATS)
+        }
+
         btnToggleLog.setOnClickListener {
             if (cardTerminal.visibility == View.VISIBLE) {
                 cardTerminal.visibility = View.GONE
@@ -219,6 +263,33 @@ class MainActivity : AppCompatActivity() {
 
         btnScanAgain.setOnClickListener {
             showSetupScreen()
+        }
+    }
+
+    private fun openAndroidAllAppsSettings() {
+        val candidates = listOf(
+            Intent(Settings.ACTION_APPLICATION_SETTINGS),
+            Intent(Settings.ACTION_MANAGE_ALL_APPLICATIONS_SETTINGS),
+            Intent(Settings.ACTION_SETTINGS)
+        )
+        for (intent in candidates) {
+            try {
+                startActivity(intent)
+                return
+            } catch (_: Exception) {
+                // Try next fallback
+            }
+        }
+    }
+
+    private fun openAppInfoPage(packageName: String) {
+        try {
+            val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = Uri.parse("package:$packageName")
+            }
+            startActivity(intent)
+        } catch (_: Exception) {
+            openAndroidAllAppsSettings()
         }
     }
 
@@ -289,7 +360,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun renderResults(summary: ScanSummary) {
-        rootContent.gravity = if (summary.findings.isEmpty()) Gravity.CENTER else Gravity.TOP
         cardTerminal.visibility = View.GONE
         btnToggleLog.text = "SHOW CMD LOG"
         layoutResults.visibility = View.VISIBLE
@@ -299,7 +369,7 @@ class MainActivity : AppCompatActivity() {
                 cardVerdict.setBackgroundResource(R.drawable.bg_badge_critical)
                 tvVerdictTitle.text = "HIGH RISK — TROJAN DETECTED!"
                 tvVerdictSubtitle.text =
-                    "Strong banking trojan or dropper signs found (${summary.criticalCount} critical). Review and uninstall suspicious apps immediately."
+                    "Strong banking trojan or dropper signs found (${summary.criticalCount} critical). Tap UNINSTALL on any flagged app below."
             }
             RiskLevel.HIGH -> {
                 cardVerdict.setBackgroundResource(R.drawable.bg_badge_high)
@@ -320,19 +390,62 @@ class MainActivity : AppCompatActivity() {
         tvStatAcc.text = summary.activeAccessibilityCount.toString()
         tvStatThreats.text = (summary.criticalCount + summary.highCount).toString()
 
-        containerFindings.removeAllViews()
-        if (summary.findings.isEmpty()) {
-            tvFindingsHeader.text = "0 threats found — your phone looks clean."
-        } else {
-            tvFindingsHeader.text = "Detected Threats (${summary.findings.size})"
-            val inflater = LayoutInflater.from(this)
-            for (finding in summary.findings) {
-                val card = inflater.inflate(R.layout.item_app_finding, containerFindings, false)
-                bindFindingCard(card, finding)
-                containerFindings.addView(card)
+        selectResultTab(summary, ResultTab.THREATS)
+        rootScroll.post { rootScroll.scrollTo(0, 0) }
+    }
+
+    private fun selectResultTab(summary: ScanSummary, tab: ResultTab) {
+        activeTab = tab
+
+        // Highlight active box border so user clearly sees which list is open
+        boxStatApps.setBackgroundResource(R.drawable.bg_card)
+        boxStatSideload.setBackgroundResource(
+            if (tab == ResultTab.SIDELOAD) R.drawable.bg_card_selected else R.drawable.bg_card
+        )
+        boxStatAcc.setBackgroundResource(
+            if (tab == ResultTab.ACCESSIBILITY) R.drawable.bg_card_selected else R.drawable.bg_card
+        )
+        boxStatThreats.setBackgroundResource(
+            if (tab == ResultTab.THREATS) R.drawable.bg_card_selected else R.drawable.bg_card
+        )
+
+        val itemsToDisplay: List<AppFinding> = when (tab) {
+            ResultTab.SIDELOAD -> {
+                tvFindingsHeader.text = "Sideloaded Apps (${summary.sideloadedApps.size})"
+                summary.sideloadedApps
+            }
+            ResultTab.ACCESSIBILITY -> {
+                tvFindingsHeader.text = "Active Accessibility Apps (${summary.accessibilityApps.size})"
+                summary.accessibilityApps
+            }
+            ResultTab.THREATS -> {
+                if (summary.findings.isEmpty()) {
+                    tvFindingsHeader.text = "0 threats found — tap any box above to inspect apps."
+                } else {
+                    tvFindingsHeader.text = "Detected Threats (${summary.findings.size})"
+                }
+                summary.findings
             }
         }
-        rootScroll.post { rootScroll.scrollTo(0, 0) }
+
+        rootContent.gravity = if (itemsToDisplay.isEmpty()) Gravity.CENTER else Gravity.TOP
+        containerFindings.removeAllViews()
+
+        if (itemsToDisplay.isEmpty()) {
+            if (tab == ResultTab.SIDELOAD) {
+                tvFindingsHeader.text = "0 sideloaded apps found — all user apps came from official stores."
+            } else if (tab == ResultTab.ACCESSIBILITY) {
+                tvFindingsHeader.text = "0 apps have Accessibility Service turned ON."
+            }
+            return
+        }
+
+        val inflater = LayoutInflater.from(this)
+        for (appItem in itemsToDisplay) {
+            val card = inflater.inflate(R.layout.item_app_finding, containerFindings, false)
+            bindFindingCard(card, appItem)
+            containerFindings.addView(card)
+        }
     }
 
     private fun bindFindingCard(card: View, finding: AppFinding) {
@@ -343,25 +456,32 @@ class MainActivity : AppCompatActivity() {
         val tvReasons = card.findViewById<TextView>(R.id.tvReasons)
         val tvVt = card.findViewById<TextView>(R.id.tvVtResult)
         val btnUninstall = card.findViewById<MaterialButton>(R.id.btnUninstall)
-        val btnAppInfo = card.findViewById<MaterialButton>(R.id.btnAppInfo)
         val btnAccessibility = card.findViewById<MaterialButton>(R.id.btnAccessibility)
 
         tvName.text = finding.appName
         tvPkg.text = finding.packageName
         tvInstaller.text = "Source: ${finding.installerLabel}"
 
-        when (finding.riskLevel) {
-            RiskLevel.CRITICAL -> {
+        when (finding.badgeType) {
+            AppBadgeType.TROJAN_RISK -> {
                 tvBadge.text = "TROJAN RISK"
                 tvBadge.setBackgroundResource(R.drawable.bg_badge_critical)
             }
-            RiskLevel.HIGH -> {
+            AppBadgeType.SUSPICIOUS -> {
                 tvBadge.text = "SUSPICIOUS"
                 tvBadge.setBackgroundResource(R.drawable.bg_badge_high)
             }
-            RiskLevel.SAFE -> {
-                tvBadge.text = "SAFE"
+            AppBadgeType.TRUSTED_MOD -> {
+                tvBadge.text = "TRUSTED"
                 tvBadge.setBackgroundResource(R.drawable.bg_badge_safe)
+            }
+            AppBadgeType.SIDELOADED -> {
+                tvBadge.text = "SIDELOADED"
+                tvBadge.setBackgroundResource(R.drawable.bg_badge_neutral)
+            }
+            AppBadgeType.ACCESSIBILITY_ACTIVE -> {
+                tvBadge.text = "ACCESS. ON"
+                tvBadge.setBackgroundResource(R.drawable.bg_badge_high)
             }
         }
 
@@ -380,16 +500,9 @@ class MainActivity : AppCompatActivity() {
             tvVt.visibility = View.GONE
         }
 
+        // Separate UNINSTALL button per app -> opens Android App Info page to uninstall/manage
         btnUninstall.setOnClickListener {
-            val intent = Intent(Intent.ACTION_DELETE, Uri.parse("package:${finding.packageName}"))
-            startActivity(intent)
-        }
-
-        btnAppInfo.setOnClickListener {
-            val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                data = Uri.parse("package:${finding.packageName}")
-            }
-            startActivity(intent)
+            openAppInfoPage(finding.packageName)
         }
 
         if (finding.hasActiveAccessibility) {
@@ -405,7 +518,7 @@ class MainActivity : AppCompatActivity() {
     private fun copySummaryToClipboard() {
         val summary = lastSummary ?: return
         val report = buildString {
-            appendLine("=== Android Trojan Scanner v1.2 Report ===")
+            appendLine("=== Android Trojan Scanner v1.3 Report ===")
             appendLine("Verdict: ${summary.overallVerdict.name}")
             appendLine("User Apps: ${summary.totalUserApps} | OEM Preloads Skipped: ${summary.oemSkippedCount} | Sideloaded: ${summary.sideloadedCount} | Threats: ${summary.findings.size}")
             appendLine("Active Accessibility: ${summary.activeAccessibilityCount} | VPN Active: ${if (summary.vpnActive) "YES" else "NO"}")

@@ -13,12 +13,19 @@ permissions:
 
 jobs:
   build-apk:
-    name: Build & Publish Signed APK
+    name: Build & Publish Separate Release APK
     runs-on: ubuntu-24.04
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+
+      - name: Read app version from build.gradle.kts
+        id: meta
+        run: |
+          VER=$(grep -E 'versionName\s*=' android-app/app/build.gradle.kts | sed -E 's/.*"([^"]+)".*/\1/')
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VER" >> "$GITHUB_OUTPUT"
 
       - name: Set up JDK 17
         uses: actions/setup-java@v6
@@ -75,35 +82,40 @@ jobs:
       - name: Prepare APK for distribution
         run: |
           mkdir -p dist
-          cp android-app/app/build/outputs/apk/release/app-release.apk dist/Android-Trojan-Scanner.apk
-          sha256sum dist/Android-Trojan-Scanner.apk > dist/Android-Trojan-Scanner.apk.sha256
+          cp android-app/app/build/outputs/apk/release/app-release.apk "dist/Android-Trojan-Scanner-${{ steps.meta.outputs.tag }}.apk"
+          sha256sum "dist/Android-Trojan-Scanner-${{ steps.meta.outputs.tag }}.apk" > "dist/Android-Trojan-Scanner-${{ steps.meta.outputs.tag }}.apk.sha256"
           ls -lh dist/
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v7
         with:
-          name: Android-Trojan-Scanner-APK
+          name: Android-Trojan-Scanner-${{ steps.meta.outputs.tag }}
           path: |
-            dist/Android-Trojan-Scanner.apk
-            dist/Android-Trojan-Scanner.apk.sha256
+            dist/Android-Trojan-Scanner-${{ steps.meta.outputs.tag }}.apk
+            dist/Android-Trojan-Scanner-${{ steps.meta.outputs.tag }}.apk.sha256
 
-      - name: Publish APK to GitHub Releases
+      - name: Publish Separate GitHub Release
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: apk-latest
-          name: Android Trojan Scanner APK (v1.2.0)
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: Android Trojan Scanner ${{ steps.meta.outputs.tag }}
+          make_latest: true
           overwrite_files: true
           fail_on_unmatched_files: true
           body: |
-            ### Android Trojan Scanner APK v1.2.0 (Standalone — No PC, No Root, No Shizuku)
+            ### Android Trojan Scanner ${{ steps.meta.outputs.tag }} (Standalone APK — No PC, No Root, No Shizuku)
 
-            Automatically built from source via GitHub Actions.
+            Automatically compiled and signed from source via GitHub Actions.
 
-            **What's New in v1.2.0:**
-            - **Universal OEM & Preloaded System App Exclusion:** Dynamically verifies each phone's real system signing certificates, system partition paths, official OEM updaters (`com.oplus.sau`, Xiaomi GetApps/Discover, Samsung Galaxy Store, Vivo/iQOO AppStore, etc.), and first-boot OEM preload apps so stock apps on OnePlus, Redmi/Xiaomi/POCO, Samsung, Oppo, Realme, Vivo, iQOO, Nothing, Motorola, and Pixel are never falsely flagged as trojans.
-            - **Fixed Scrolling Status-Bar Overlap:** Content now stays strictly below the status bar clock, camera cutout, and battery bar even while scrolling.
+            **What's New in ${{ steps.meta.outputs.tag }}:**
+            - **Interactive 4-Box Dashboard:**
+              - **Apps:** Opens Android's All Installed Apps settings directly.
+              - **Sideload:** Opens the full list of sideloaded apps on your device, each with a separate **UNINSTALL** button leading straight to its App Info page.
+              - **Access.:** Shows every app with active Accessibility Service permissions enabled, each with its own **UNINSTALL** (App Info) button.
+              - **Threats:** Shows all detected banking trojans / droppers, each with its own **UNINSTALL** (App Info) button.
+            - **100% Private & Zero Cloud Uploads:** Nothing is saved to your device storage, no app lists are ever uploaded, and offline scans make zero network connections.
 
-            Download **`Android-Trojan-Scanner.apk`** below to install on Android 7.0+.
+            Download **`Android-Trojan-Scanner-${{ steps.meta.outputs.tag }}.apk`** below to install on Android 7.0+.
           files: |
-            dist/Android-Trojan-Scanner.apk
-            dist/Android-Trojan-Scanner.apk.sha256
+            dist/Android-Trojan-Scanner-${{ steps.meta.outputs.tag }}.apk
+            dist/Android-Trojan-Scanner-${{ steps.meta.outputs.tag }}.apk.sha256

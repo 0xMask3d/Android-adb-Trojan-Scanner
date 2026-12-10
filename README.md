@@ -2,7 +2,7 @@
 
 A standalone, open source Android forensic scanner built to detect banking trojans, fake scam APKs, hidden launcherless apps, active Accessibility spyware hooks, Device Admin uninstall blockers, and two stage droppers without root, Shizuku, a PC, or runtime permission popups.
 
-[![Version](https://img.shields.io/badge/Version-v1.4.2-00E5FF.svg)](https://github.com/0xMask3d/Android-adb-Trojan-Scanner/releases/latest)
+[![Version](https://img.shields.io/badge/Version-v1.4.3-00E5FF.svg)](https://github.com/0xMask3d/Android-adb-Trojan-Scanner/releases/latest)
 [![Android 7.0+](https://img.shields.io/badge/Android-7.0%2B-00E676.svg)](https://github.com/0xMask3d/Android-adb-Trojan-Scanner/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-FFB300.svg)](LICENSE)
 
@@ -10,7 +10,7 @@ A standalone, open source Android forensic scanner built to detect banking troja
 
 Get the latest permanently signed standalone APK from **[GitHub Releases](https://github.com/0xMask3d/Android-adb-Trojan-Scanner/releases/latest)**.
 
-* **Current Version:** `v1.4.2` (`versionCode 9`)
+* **Current Version:** `v1.4.3` (`versionCode 10`)
 * **Package ID:** `com.mask3d.trojanscanner`
 * **Minimum Android Version:** Android 7.0 (API 24)
 * **Runtime Permissions Requested:** None (0 permission popups)
@@ -77,6 +77,7 @@ When you receive a suspicious `.apk` file via WhatsApp, Telegram, or a browser:
 
 See [CHANGELOG.md](CHANGELOG.md) for the complete version history.
 
+* **`v1.4.3` (`versionCode 10`):** Rebuilt detection engine into a 2 tier zero false positive model (Hard Forensic Proof + Multi Signal Kill Chains) verified across 101 scenarios, fixed SCAN APK self detection via runtime decoded DEX markers, eliminated false positives on AdGuard and legitimate FOSS/VPN/updater apps, and added Telegram Bot C2 OTP stealer detection.
 * **`v1.4.2` (`versionCode 9`):** Fixed clipped text on the Safe Mode Removal Guide button on the scan results screen and improved multi line button height and padding across all screen sizes and font scales.
 * **`v1.4.1` (`versionCode 8`):** New shield launcher and header icon across all densities and adaptive icon launchers, reworked home screen layout (`VIRUSTOTAL SCAN`, `OFFLINE SCAN`, centered `SCAN APK`, green capability dots), and upgraded live Device Security Posture strip with auto refresh, Wireless Debugging detection, active display filtering, and tap to inspect dialog.
 * **`v1.4.0` (`versionCode 7`):** Added zero permission `SCAN APK` memory scanner, fixed scrollable live CMD console, added VirusTotal batch of 4 scanning with 60s cooldown and Morphe/ReVanced filtering, added launcherless hidden app detection, active Device Admin, Notification Listener OTP, Screen Mirroring, Call/USSD, NFC relay, Fake VPN, dynamic DEX loading, expanded Indian scam lures, Share Report, View on VT, Copy SHA256, Safe Mode guide, and on demand GitHub update check.

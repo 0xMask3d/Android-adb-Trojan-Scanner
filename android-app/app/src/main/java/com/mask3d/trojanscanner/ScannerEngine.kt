@@ -36,7 +36,37 @@ import kotlin.math.ln
 class ScannerEngine(private val context: Context) {
 
     companion object {
-        private const val APP_VERSION_LABEL = "v1.4.2"
+        private const val APP_VERSION_LABEL = "v1.4.3"
+        private const val MARKER_XOR_KEY = 0x5A
+
+        private fun decodeMarker(encoded: IntArray): ByteArray {
+            val out = ByteArray(encoded.size)
+            for (i in encoded.indices) {
+                out[i] = (encoded[i] xor MARKER_XOR_KEY).toByte()
+            }
+            return out
+        }
+
+        // Runtime-decoded DEX markers so literal signatures NEVER appear inside our own classes.dex
+        private val TROJAN_DEX_MARKER_BYTES: List<ByteArray> by lazy {
+            listOf(
+                decodeMarker(intArrayOf(22, 9, 44, 57, 29, 47, 59, 40, 62, 97)),
+                decodeMarker(intArrayOf(117, 9, 44, 57, 29, 47, 59, 40, 62, 97))
+            )
+        }
+
+        private val TELEGRAM_BOT_MARKER_BYTES: List<ByteArray> by lazy {
+            listOf(
+                decodeMarker(intArrayOf(59, 42, 51, 116, 46, 63, 54, 63, 61, 40, 59, 55, 116, 53, 40, 61, 117, 56, 53, 46))
+            )
+        }
+
+        private val DYNAMIC_DEX_MARKER_BYTES: List<ByteArray> by lazy {
+            listOf(
+                decodeMarker(intArrayOf(22, 62, 59, 54, 44, 51, 49, 117, 41, 35, 41, 46, 63, 55, 117, 30, 63, 34, 25, 54, 59, 41, 41, 22, 53, 59, 62, 63, 40, 97)),
+                decodeMarker(intArrayOf(22, 62, 59, 54, 44, 51, 49, 117, 41, 35, 41, 46, 63, 55, 117, 19, 52, 23, 63, 55, 53, 40, 35, 30, 63, 34, 25, 54, 59, 41, 41, 22, 53, 59, 62, 63, 40, 97))
+            )
+        }
 
         private val SYSTEM_PARTITION_PREFIXES = listOf(
             "/system/",
@@ -105,7 +135,18 @@ class ScannerEngine(private val context: Context) {
             "app.ninjavpn.",
             "org.blokada.",
             "net.openvpn.",
-            "com.adguard."
+            "de.blinkt.openvpn",
+            "org.strongswan.",
+            "com.adguard.",
+            "com.celzero.bravedns",
+            "eu.faircode.netguard",
+            "org.torproject.",
+            "net.kollnig.",
+            "com.v2ray.",
+            "app.hiddify.",
+            "io.nekohasekai.",
+            "com.github.kr328.clash",
+            "com.metacubex."
         )
 
         private val KNOWN_BACKGROUND_HELPER_PREFIXES = listOf(
@@ -164,6 +205,8 @@ class ScannerEngine(private val context: Context) {
             )
         )
 
+        // Note: Tier 1 hard forensic proof (SvcGuard, Embedded Stage 2 APK, Telegram Bot C2,
+        // Malformed AXML, VirusTotal >= 3) STILL runs on every package even if listed here.
         private val TRUSTED_PACKAGE_PREFIXES = listOf(
             "app.morphe.",
             "app.revanced.",
@@ -173,13 +216,19 @@ class ScannerEngine(private val context: Context) {
             "com.radolyn.ayugram",
             "org.telegram.messenger",
             "org.thunderdog.challegram",
+            "org.thoughtcrime.securesms",
+            "im.molly.",
             "org.fdroid.",
+            "com.looker.droidify",
+            "com.machiav3lli.fdroid",
             "com.aurora.",
             "dev.imranr.obtainium",
+            "app.accrescent.",
             "moe.shizuku.",
             "com.liskovsoft.",
             "eu.sisik.hackendebug",
             "com.brave.browser",
+            "org.cromite.",
             "org.mozilla.",
             "org.videolan.vlc",
             "com.x8bit.bitwarden",
@@ -189,7 +238,34 @@ class ScannerEngine(private val context: Context) {
             "me.weishu.kernelsu",
             "com.whatsapp",
             "com.spotify.music",
-            "com.google.android."
+            "com.google.android.",
+            "com.adguard.",
+            "com.celzero.bravedns",
+            "eu.faircode.netguard",
+            "org.adaway",
+            "org.blokada.",
+            "org.torproject.",
+            "net.kollnig.",
+            "com.v2ray.",
+            "app.hiddify.",
+            "io.nekohasekai.",
+            "com.wireguard.",
+            "ch.protonvpn.",
+            "net.mullvad.",
+            "com.cloudflare.",
+            "com.tailscale.",
+            "org.kde.kdeconnect_tp",
+            "nodomain.freeyourgadget.gadgetbridge",
+            "io.github.sds100.keymapper",
+            "net.typeblog.shelter",
+            "com.oasisfeng.island",
+            "eu.thedarken.sdm",
+            "de.nulide.findmydevice",
+            "net.dinglisch.android.taskerm",
+            "com.arlosoft.macrodroid",
+            "com.llamalab.automate",
+            "io.github.muntashirakon.AppManager",
+            "com.mask3d.trojanscanner"
         )
 
         private data class LureRule(val keyword: String, val officialPrefixes: List<String>)
@@ -198,23 +274,23 @@ class ScannerEngine(private val context: Context) {
             // Traffic & Vehicle lures
             LureRule("mparivahan", listOf("com.nic.mparivahan")),
             LureRule("parivahan", listOf("com.nic.mparivahan", "in.gov.parivahan")),
-            LureRule("echallan", listOf("com.nic.mparivahan", "in.gov.")),
-            LureRule("e challan", listOf("com.nic.mparivahan", "in.gov.")),
+            LureRule("echallan", listOf("com.nic.mparivahan", "in.gov.parivahan")),
+            LureRule("e challan", listOf("com.nic.mparivahan", "in.gov.parivahan")),
             LureRule("rto challan", listOf("com.nic.mparivahan")),
             LureRule("traffic fine", listOf("com.nic.mparivahan")),
-            LureRule("vahan", listOf("com.nic.", "in.gov.")),
+            LureRule("vahan", listOf("com.nic.mparivahan", "in.gov.parivahan")),
             // Telecom & Media lures
             LureRule("myjio", listOf("com.jio.myjio")),
             LureRule("telegram premium", listOf("org.telegram.")),
             LureRule("google iptv", emptyList()),
             // Banking, Cards & KYC lures
-            LureRule("yono sbi", listOf("com.sbi.lotusintouch", "com.sbi.SBIFreedomPlus")),
-            LureRule("sbi yono", listOf("com.sbi.lotusintouch", "com.sbi.SBIFreedomPlus")),
+            LureRule("yono sbi", listOf("com.sbi.lotusintouch", "com.sbi.sbifreedomplus")),
+            LureRule("sbi yono", listOf("com.sbi.lotusintouch", "com.sbi.sbifreedomplus")),
             LureRule("hdfc bank", listOf("com.snapwork.hdfc")),
             LureRule("icici imobile", listOf("com.csam.icici.bank.imobile")),
             LureRule("axis mobile", listOf("com.axis.mobile")),
-            LureRule("canara bank", listOf("com.canarabank.")),
-            LureRule("pnb one", listOf("com.Version1")),
+            LureRule("canara bank", listOf("com.canarabank.mobility")),
+            LureRule("pnb one", listOf("com.version1")),
             LureRule("kyc update", emptyList()),
             LureRule("pan update", emptyList()),
             LureRule("pan card", emptyList()),
@@ -228,12 +304,12 @@ class ScannerEngine(private val context: Context) {
             // Government & Welfare lures
             LureRule("pm kisan", listOf("com.nic.project.pmkisan")),
             LureRule("pmkisan", listOf("com.nic.project.pmkisan")),
-            LureRule("pmay", listOf("in.gov.", "com.nic.")),
-            LureRule("epfo", listOf("com.epfo.", "in.gov.umang")),
-            LureRule("maadhaar", listOf("in.gov.uidai.mAadhaarPlus")),
+            LureRule("pmay", listOf("in.gov.pmay", "com.nic.pmay")),
+            LureRule("epfo", listOf("in.gov.umang.negd.g2c")),
+            LureRule("maadhaar", listOf("in.gov.uidai.maadhaarplus")),
             LureRule("aadhaar", listOf("in.gov.uidai.")),
             LureRule("digilocker", listOf("com.digilocker.android")),
-            LureRule("fastag", listOf("com.ihmcl.", "com.paytm.", "com.npci.")),
+            LureRule("fastag", listOf("com.ihmcl.", "com.paytm.", "in.org.npci.", "com.phonepe.", "com.snapwork.hdfc", "com.csam.icici.", "com.axis.mobile", "com.sbi.")),
             // Wedding invitation / Utility bill / Courier lures
             LureRule("wedding invitation", emptyList()),
             LureRule("wedding card", emptyList()),
@@ -241,15 +317,15 @@ class ScannerEngine(private val context: Context) {
             LureRule("invitation card", emptyList()),
             LureRule("electricity bill", emptyList()),
             LureRule("power bill", emptyList()),
-            LureRule("kseb", listOf("com.kseb.", "in.kseb.")),
-            LureRule("bescom", listOf("com.bescom.", "in.co.bescom.")),
-            LureRule("msedcl", listOf("com.msedcl.")),
+            LureRule("kseb", listOf("com.kseb.ksebapp", "in.kseb.ksebapp", "in.gov.kseb")),
+            LureRule("bescom", listOf("com.bescom.mithra", "in.co.bescom.mithra")),
+            LureRule("msedcl", listOf("com.msedcl.app")),
             LureRule("gas kyc", emptyList()),
-            LureRule("indane gas", listOf("cx.indianoil.")),
-            LureRule("india post", listOf("com.cept.", "in.gov.indiapost.")),
-            LureRule("indiapost", listOf("com.cept.", "in.gov.indiapost.")),
-            LureRule("dtdc", listOf("com.dtdc.")),
-            LureRule("bluedart", listOf("com.bluedart.")),
+            LureRule("indane gas", listOf("cx.indianoil.in")),
+            LureRule("india post", listOf("com.cept.postinfo", "in.gov.indiapost.postinfo")),
+            LureRule("indiapost", listOf("com.cept.postinfo", "in.gov.indiapost.postinfo")),
+            LureRule("dtdc", listOf("com.dtdc.my")),
+            LureRule("bluedart", listOf("com.bluedart.android")),
             LureRule("courier track", emptyList()),
             // Fake OS / Browser Update droppers
             LureRule("system update", emptyList()),
@@ -267,10 +343,10 @@ class ScannerEngine(private val context: Context) {
             ".png", ".jpg", ".jpeg", ".webp", ".gif", ".ico", ".svg",
             ".mp3", ".mp4", ".m4a", ".ogg", ".wav", ".webm", ".aac", ".flac",
             ".ttf", ".otf", ".woff", ".woff2", ".so", ".dex", ".arsc",
-            ".gz", ".zip", ".jar", ".xz", ".zst", ".br", ".7z", ".lz4", ".bz2",
+            ".gz", ".zip", ".jar", ".xz", ".zst", ".br", ".7z", ".lz4", ".bz2", ".lzma",
             ".imy", ".whl", ".pyc", ".tflite", ".onnx", ".pt", ".pb", ".bin",
             ".wasm", ".pak", ".unity3d", ".bundle", ".db", ".sqlite", ".realm",
-            ".pdf", ".epub"
+            ".pdf", ".epub", ".dat", ".idx", ".flt", ".crx", ".dic", ".mmdb"
         )
 
         private val SAFE_ASSET_FOLDERS = listOf(
@@ -282,16 +358,6 @@ class ScannerEngine(private val context: Context) {
             "assets/fonts/",
             "assets/locales/",
             "assets/www/"
-        )
-
-        private val TROJAN_DEX_MARKERS = listOf(
-            "LSvcGuard;",
-            "/SvcGuard;"
-        )
-
-        private val DYNAMIC_DEX_MARKERS = listOf(
-            "Ldalvik/system/DexClassLoader;",
-            "Ldalvik/system/InMemoryDexClassLoader;"
         )
     }
 
@@ -382,7 +448,7 @@ class ScannerEngine(private val context: Context) {
     }
 
     // ------------------------------------------------------------------
-    // MODE A: Full 4-Pass Device Scan
+    // MODE A: Full 4-Pass Device Scan (Zero-False-Positive 2-Tier Engine)
     // ------------------------------------------------------------------
     suspend fun runFullScan(
         vtApiKey: String?,
@@ -527,13 +593,14 @@ class ScannerEngine(private val context: Context) {
         delay(120)
 
         // ------------------------------------------------------------------
-        // PASS 2: Active Accessibility Services & Active Device Admins
+        // PASS 2: Active Accessibility, Active Device Admins & Notification Listeners
         // ------------------------------------------------------------------
         onLog("", "#94A3B8")
         onLog("[PASS 2/4] Auditing active Accessibility hooks & Device Admins...", "#00E5FF")
 
         val activeAccessibilityPkgs = getActiveAccessibilityPackages()
         val activeDeviceAdminPkgs = getActiveDeviceAdminPackages()
+        val activeNotifListenerPkgs = getActiveNotificationListenerPackages()
 
         if (activeAccessibilityPkgs.isEmpty()) {
             onLog("  > Active Accessibility  : NONE", "#00E676")
@@ -542,10 +609,10 @@ class ScannerEngine(private val context: Context) {
             for (accPkg in activeAccessibilityPkgs) {
                 val tag = when {
                     isWhitelistedPackage(accPkg) || isTrustedPatcherInstaller(rawInstallerMap[accPkg]) -> "Trusted"
-                    sideloadedPackages.contains(accPkg) -> "SIDELOADED!"
+                    sideloadedPackages.contains(accPkg) -> "Sideloaded"
                     else -> "Store / System"
                 }
-                val col = if (tag == "SIDELOADED!") "#FF5252" else "#CBD5E1"
+                val col = if (tag == "Sideloaded") "#FFAB00" else "#CBD5E1"
                 onLog("     * $accPkg [$tag]", col)
             }
         }
@@ -559,21 +626,22 @@ class ScannerEngine(private val context: Context) {
         } else {
             onLog("  > Active User Admins    : ${activeUserAdmins.size}", "#FFAB00")
             for (admPkg in activeUserAdmins) {
-                val tag = if (sideloadedPackages.contains(admPkg)) "SIDELOADED!" else "Store"
-                val col = if (tag == "SIDELOADED!") "#FF5252" else "#CBD5E1"
+                val tag = if (sideloadedPackages.contains(admPkg)) "Sideloaded" else "Store"
+                val col = if (tag == "Sideloaded") "#FFAB00" else "#CBD5E1"
                 onLog("     * $admPkg [$tag]", col)
             }
         }
 
-        onProgress(30, "PASS 3/4: Deep APK forensic inspection...")
+        onProgress(30, "PASS 3/4: Deep 2-tier APK forensic inspection...")
         delay(120)
 
         // ------------------------------------------------------------------
-        // PASS 3: Deep Forensic Inspection + Expanded Trojan Rules
+        // PASS 3: Deep 2-Tier Forensic Inspection (Zero-False-Positive Model)
         // ------------------------------------------------------------------
         onLog("", "#94A3B8")
-        onLog("[PASS 3/4] Running deep APK forensics on sideloaded & hooked apps...", "#00E5FF")
-        onLog("  > Inspected: AXML Manifest, classes.dex (SvcGuard & DexClassLoader), assets/, hidden icons, Notification Listeners, Call/USSD, NFC, Fake VPN & Scam Lures", "#94A3B8")
+        onLog("[PASS 3/4] Running 2-tier APK forensics (hard proof + kill-chain correlation)...", "#00E5FF")
+        onLog("  > Tier 1 Proof : Corrupted AXML, true embedded Stage 2 APKs (Manifest+DEX), SvcGuard, Telegram Bot C2", "#94A3B8")
+        onLog("  > Tier 2 Chains: Active takeover hooks, hidden launcherless trojans, OTP/Call hijacks, NFC relay, Fake VPN, Scam Lures", "#94A3B8")
 
         val auditedMap = mutableMapOf<String, AppFinding>()
         val vtPriorityCandidates = mutableListOf<Pair<AppFinding, Int>>()
@@ -602,6 +670,7 @@ class ScannerEngine(private val context: Context) {
             val isWhitelisted = isWhitelistedPackage(pkgName) || installedByTrustedPatcher
             val hasActiveAcc = activeAccessibilityPkgs.contains(pkgName)
             val hasActiveAdmin = activeDeviceAdminPkgs.contains(pkgName)
+            val hasActiveNotif = activeNotifListenerPkgs.contains(pkgName)
 
             if (!isSideloaded && !hasActiveAcc && !hasActiveAdmin) {
                 return@forEachIndexed
@@ -611,8 +680,9 @@ class ScannerEngine(private val context: Context) {
             val hasInstallPerm = perms.contains("android.permission.REQUEST_INSTALL_PACKAGES")
             val hasQueryAll = perms.contains("android.permission.QUERY_ALL_PACKAGES")
             val hasInternet = perms.contains("android.permission.INTERNET")
-            val hasSmsPerm = perms.contains("android.permission.READ_SMS") ||
+            val hasSmsRead = perms.contains("android.permission.READ_SMS") ||
                 perms.contains("android.permission.RECEIVE_SMS")
+            val hasSmsSend = perms.contains("android.permission.SEND_SMS")
             val hasCallPerm = perms.contains("android.permission.CALL_PHONE") ||
                 perms.contains("android.permission.PROCESS_OUTGOING_CALLS")
             val hasNfcPerm = perms.contains("android.permission.NFC")
@@ -631,6 +701,9 @@ class ScannerEngine(private val context: Context) {
             val declaresNfcService = pkg.services?.any {
                 it.permission == "android.permission.BIND_NFC_SERVICE"
             } == true
+            val declaresAutofillService = pkg.services?.any {
+                it.permission == "android.permission.BIND_AUTOFILL_SERVICE"
+            } == true
             val declaresDeviceAdmin = pkg.receivers?.any {
                 it.permission == "android.permission.BIND_DEVICE_ADMIN"
             } == true
@@ -643,123 +716,194 @@ class ScannerEngine(private val context: Context) {
             val reasons = mutableListOf<String>()
 
             var sha256 = ""
-            var isMorpheOrRevancedPatched = isWhitelisted
+            var isTrustedOrPatched = isWhitelisted
             val sourceDir = appInfo.sourceDir
-            var apkForensics = ApkForensicResult(0, emptyList(), false, false, false, 0, 0)
+            var apkForensics = ApkForensicResult()
 
             if (!sourceDir.isNullOrBlank() && File(sourceDir).canRead()) {
                 deepApkScannedCount++
-                apkForensics = inspectApkFile(
-                    sourcePath = sourceDir,
-                    isSideloaded = isSideloaded,
-                    isWhitelisted = isWhitelisted,
-                    hasDropperPerms = hasInstallPerm && hasQueryAll
-                )
+                apkForensics = inspectApkFile(sourcePath = sourceDir)
                 if (apkForensics.looksLikePatchedMod) {
-                    isMorpheOrRevancedPatched = true
-                }
-                if (apkForensics.foundSvcGuard) {
-                    isMorpheOrRevancedPatched = false
+                    isTrustedOrPatched = true
                 }
                 sha256 = computeFileSha256(File(sourceDir))
             }
 
-            score += apkForensics.addedScore
-            reasons.addAll(apkForensics.findings)
+            // --------------------------------------------------------------
+            // TIER 1: Hard Forensic Proof (Runs even if package name is spoofed!)
+            // --------------------------------------------------------------
+            if (apkForensics.foundSvcGuard) {
+                isTrustedOrPatched = false
+                score += 90
+                reasons.add("Confirmed banking trojan background service marker found inside classes.dex")
+            }
 
-            if (!isMorpheOrRevancedPatched) {
-                if (isSideloaded && hasActiveAcc) {
-                    score += 75
-                    reasons.add("ACTIVE Accessibility Service ON on a sideloaded app (can read screen and steal bank OTPs)")
+            if (apkForensics.embeddedApkName != null) {
+                isTrustedOrPatched = false
+                score += 85
+                reasons.add("Hidden Stage 2 APK payload (AndroidManifest + classes.dex) embedded inside ${apkForensics.embeddedApkName}")
+            }
+
+            if (apkForensics.foundTelegramBotC2 && (hasSmsRead || declaresAccService || hasActiveAcc || declaresNotifListener)) {
+                isTrustedOrPatched = false
+                score += 85
+                reasons.add("Hardcoded Telegram Bot API C2 channel combined with SMS or Accessibility hooks (classic OTP stealer)")
+            }
+
+            val hasAnySensitiveCap = hasInstallPerm || hasSmsRead || hasSmsSend ||
+                declaresAccService || hasActiveAcc || declaresDeviceAdmin || hasActiveAdmin ||
+                declaresNotifListener || hasOverlayPerm || declaresVpnService || isLauncherless
+
+            if (apkForensics.malformedManifest && isSideloaded) {
+                if (hasAnySensitiveCap) {
+                    isTrustedOrPatched = false
+                    score += 65
+                    reasons.add("Corrupted AndroidManifest.xml AXML header paired with sensitive permissions (banking dropper evasion)")
+                } else {
+                    score += 25
                 }
+            }
 
-                if (isSideloaded && hasActiveAdmin) {
-                    score += 60
-                    reasons.add("ACTIVE Device Administrator ON on a sideloaded app (malware uses this to block uninstall)")
-                }
-
-                val lureWarning = checkScamLureImpersonation(appName, pkgName, isSideloaded)
-                if (lureWarning != null) {
-                    score += 55
-                    reasons.add(lureWarning)
-                }
-
-                // Launcherless hidden icon trojan rule
-                val hasRiskyHiddenHooks = hasActiveAcc || hasActiveAdmin || declaresAccService ||
-                    declaresDeviceAdmin || hasSmsPerm || declaresNotifListener ||
-                    (hasInstallPerm && hasQueryAll) || (hasOverlayPerm && hasInternet)
-                if (isLauncherless && hasRiskyHiddenHooks) {
-                    score += 45
-                    reasons.add("Hidden launcherless app (no home screen icon) combined with sensitive hooks")
-                }
-
-                // SMS + Internet OTP stealer
-                if (isSideloaded && hasSmsPerm && hasInternet) {
-                    score += 40
-                    reasons.add("Sideloaded app requests SMS and Internet access (can silently forward bank OTPs)")
-                    if (hasCallPerm) {
-                        score += 25
-                        reasons.add("Also requests Call / USSD permissions alongside SMS (call forwarding hijack pattern)")
-                    }
-                    if (declaresAccService) {
-                        score += 25
-                        reasons.add("Also contains an Accessibility Service hook")
-                    }
-                    if (declaresDeviceAdmin) {
-                        score += 25
-                        reasons.add("Also requests Device Admin to block uninstall")
-                    }
-                    if (hasOverlayPerm) {
-                        score += 15
-                        reasons.add("Also requests Screen Overlay (can draw fake bank login screens)")
-                    }
-                } else if (isSideloaded && declaresDeviceAdmin && (declaresAccService || hasInstallPerm)) {
-                    score += 35
-                    reasons.add("Sideloaded app combines Device Admin with install or Accessibility hooks")
-                }
-
-                // Notification Listener OTP stealer
-                if (isSideloaded && declaresNotifListener && hasInternet) {
-                    score += 35
-                    reasons.add("Sideloaded app declares Notification Listener with Internet (can silently capture OTP popups)")
-                }
-
-                // NFC Ghost Tapping / Relay fraud
-                if (isSideloaded && (hasNfcPerm || declaresNfcService) && hasInternet && (hasActiveAcc || declaresAccService || hasSmsPerm)) {
-                    score += 50
-                    reasons.add("NFC card relay risk: combines NFC access with Internet and Accessibility or SMS hooks")
-                }
-
-                // Fake VPN / Play Protect blocker
-                if (isSideloaded && declaresVpnService && !isKnownLegitVpn(pkgName) &&
-                    (hasActiveAcc || declaresAccService || declaresDeviceAdmin || (hasInstallPerm && hasQueryAll))
-                ) {
-                    score += 45
-                    reasons.add("Suspicious VPN service paired with Accessibility, Admin, or dropper permissions (Play Protect blocking pattern)")
-                }
-
-                // Dynamic DEX Loading + Boot Persistence
-                if (isSideloaded && apkForensics.usesDynamicDex && (apkForensics.hasSuspiciousAsset || (hasBootPerm && (hasSmsPerm || declaresAccService)))) {
-                    score += 35
-                    reasons.add("Uses dynamic runtime DEX loading (DexClassLoader) paired with hidden payload or boot persistence")
-                } else if (isSideloaded && hasBootPerm && (hasSmsPerm || declaresAccService) && score >= 35) {
-                    score += 10
-                    reasons.add("Registers silent startup on reboot (RECEIVE_BOOT_COMPLETED)")
-                }
-
+            // --------------------------------------------------------------
+            // TIER 2: Strict Multi-Signal Trojan Kill-Chains (Zero False Positives)
+            // --------------------------------------------------------------
+            if (isSideloaded && !isTrustedOrPatched) {
+                val lureWarning = checkScamLureImpersonation(appName, pkgName, true)
                 val certIssue = checkSigningCert(pkg)
-                if (certIssue != null && isSideloaded) {
-                    val hasRiskyBehavior = hasSmsPerm || declaresAccService || declaresDeviceAdmin ||
-                        declaresNotifListener || (hasInstallPerm && hasQueryAll) || score > 0
-                    if (hasRiskyBehavior) {
-                        score += 35
-                        reasons.add(certIssue)
+                val hasTestKey = certIssue != null
+                val legitVpn = isKnownLegitVpn(pkgName)
+
+                // Disguised image payload: only counts when paired with dropper/trojan capabilities
+                if (apkForensics.disguisedImageDetail != null &&
+                    (hasInstallPerm || declaresAccService || hasActiveAcc || declaresDeviceAdmin || hasSmsRead || isLauncherless || lureWarning != null)
+                ) {
+                    score += 55
+                    reasons.add("Disguised encrypted payload pretending to be an image (${apkForensics.disguisedImageDetail}) paired with sensitive hooks")
+                }
+
+                // Kill-Chain 1: Scam Lure Impersonation + Dangerous Capability
+                if (lureWarning != null) {
+                    val lureHasDanger = hasInstallPerm || hasSmsRead || declaresAccService || hasActiveAcc ||
+                        declaresDeviceAdmin || hasActiveAdmin || declaresNotifListener ||
+                        hasOverlayPerm || hasTestKey || isLauncherless || apkForensics.malformedManifest
+                    if (lureHasDanger) {
+                        score += 65
+                        reasons.add(lureWarning)
+                        if ((hasInstallPerm && hasQueryAll) || declaresAccService || declaresDeviceAdmin || (hasSmsRead && hasInternet) || hasTestKey) {
+                            score += 15
+                        }
                     }
                 }
 
-                if (isSideloaded && hasInstallPerm && hasQueryAll && score >= 35) {
+                // Kill-Chain 2: Active Accessibility Takeover (Requires corroboration so utility tools stay safe)
+                if (hasActiveAcc) {
+                    val accCorroborators = mutableListOf<String>()
+                    if (hasSmsRead && hasInternet) accCorroborators.add("SMS + Internet")
+                    if (hasActiveAdmin || declaresDeviceAdmin) accCorroborators.add("Device Admin")
+                    if (isLauncherless) accCorroborators.add("Hidden Icon")
+                    if (lureWarning != null) accCorroborators.add("Scam Lure")
+                    if (hasTestKey) accCorroborators.add("AOSP TestKey")
+                    if (declaresVpnService && !legitVpn) accCorroborators.add("Suspicious VPN")
+                    if (hasOverlayPerm && hasInternet && !declaresAutofillService) accCorroborators.add("Screen Overlay")
+
+                    if (accCorroborators.size >= 2) {
+                        score += 80
+                        reasons.add("ACTIVE Accessibility Service on a sideloaded app combined with ${accCorroborators.joinToString(", ")} (remote banking takeover pattern)")
+                    } else if (accCorroborators.size == 1) {
+                        if (accCorroborators[0] == "Screen Overlay") {
+                            score += 60
+                            reasons.add("ACTIVE Accessibility Service paired with Screen Overlay + Internet on a non-autofill sideloaded app")
+                        } else {
+                            score += 80
+                            reasons.add("ACTIVE Accessibility Service on a sideloaded app combined with ${accCorroborators[0]}")
+                        }
+                    }
+                }
+
+                // Kill-Chain 2b: Active Device Admin + Trojan Corroborator
+                if (hasActiveAdmin) {
+                    val adminCorrob = (hasSmsRead && hasInternet) || declaresAccService || hasActiveAcc ||
+                        isLauncherless || (hasOverlayPerm && hasInternet) || lureWarning != null ||
+                        hasTestKey || (declaresVpnService && !legitVpn)
+                    if (adminCorrob) {
+                        score += 65
+                        reasons.add("ACTIVE Device Administrator on a sideloaded app paired with spyware or phishing hooks (uninstall blocker)")
+                    }
+                }
+
+                // Kill-Chain 3: Hidden Launcherless App + Active/Banking Hooks
+                if (isLauncherless) {
+                    val hiddenStrong = hasActiveAcc || hasActiveAdmin || (hasSmsRead && hasInternet) ||
+                        (declaresAccService && hasInternet) || (declaresDeviceAdmin && hasInternet) ||
+                        (hasActiveNotif && hasInternet) ||
+                        (declaresNotifListener && hasInternet && (hasBootPerm || hasTestKey || hasOverlayPerm))
+                    if (hiddenStrong) {
+                        score += 65
+                        reasons.add("Hidden launcherless app (no home screen icon) combined with active or banking spyware hooks")
+                        if (hasSmsRead || declaresAccService || hasActiveAcc || declaresDeviceAdmin || hasActiveAdmin) {
+                            score += 15
+                        }
+                    }
+                }
+
+                // Kill-Chain 4: OTP / Call Forwarding / USSD Stealer (Requires stealth/takeover hook)
+                if (hasSmsRead && hasInternet) {
+                    val hasStealthOrTakeover = declaresAccService || hasActiveAcc ||
+                        declaresDeviceAdmin || hasActiveAdmin || isLauncherless ||
+                        lureWarning != null || hasTestKey ||
+                        (hasOverlayPerm && (hasCallPerm || hasSmsSend))
+                    if (hasStealthOrTakeover) {
+                        score += 55
+                        reasons.add("Sideloaded app combines SMS + Internet with stealth or takeover hooks (OTP exfiltration pattern)")
+                        if (hasCallPerm) {
+                            score += 20
+                            reasons.add("Also requests Call / USSD permissions alongside SMS (call forwarding hijack pattern)")
+                        }
+                        if (hasSmsSend) {
+                            score += 10
+                            reasons.add("Also requests SEND_SMS (silent OTP forwarding capability)")
+                        }
+                        if (declaresAccService || declaresDeviceAdmin) {
+                            score += 15
+                        }
+                    }
+                }
+
+                // Kill-Chain 5: Fake VPN / Play Protect Blocker (NEVER triggered by updater or QUERY_ALL_PACKAGES)
+                if (declaresVpnService && !legitVpn) {
+                    val vpnTrojanPair = hasActiveAcc || declaresAccService ||
+                        hasActiveAdmin || declaresDeviceAdmin ||
+                        (hasSmsRead && hasInternet) || isLauncherless || lureWarning != null
+                    if (vpnTrojanPair) {
+                        score += 65
+                        reasons.add("Suspicious VPN service paired with Accessibility, Device Admin, SMS, or stealth hooks (Play Protect blocker pattern)")
+                    }
+                }
+
+                // Kill-Chain 6: NFC Ghost-Tapping Card Relay
+                if ((hasNfcPerm || declaresNfcService) && hasInternet &&
+                    (hasActiveAcc || declaresAccService || hasSmsRead || isLauncherless || lureWarning != null || (hasOverlayPerm && hasTestKey))
+                ) {
+                    score += 65
+                    reasons.add("NFC card relay risk: combines NFC access with Internet and Accessibility, SMS, or stealth hooks")
+                }
+
+                // Kill-Chain 7: Notification Listener OTP Stealer (Requires stealth/takeover hook)
+                if ((hasActiveNotif || declaresNotifListener) && hasInternet &&
+                    (isLauncherless || lureWarning != null || hasTestKey || declaresAccService || hasActiveAcc || declaresDeviceAdmin || hasActiveAdmin)
+                ) {
+                    score += 55
+                    reasons.add("Notification Listener with Internet paired with stealth or takeover hooks (OTP notification capture)")
+                }
+
+                // Corroboration-ONLY boosters (NEVER convict clean apps alone!)
+                if (hasTestKey && score >= 50) {
                     score += 15
-                    reasons.add("Also holds Stage 1 Dropper permissions (can scan banking apps and install hidden APKs)")
+                    reasons.add(certIssue!!)
+                }
+                if (apkForensics.usesDynamicDex && (apkForensics.hasHighEntropyAsset || (hasBootPerm && (hasSmsRead || declaresAccService))) && score >= 50) {
+                    score += 20
+                    reasons.add("Uses dynamic runtime DEX loading (DexClassLoader) alongside encrypted assets or boot persistence")
                 }
             }
 
@@ -774,17 +918,17 @@ class ScannerEngine(private val context: Context) {
                 level == RiskLevel.HIGH -> AppBadgeType.SUSPICIOUS
                 hasActiveAcc -> AppBadgeType.ACCESSIBILITY_ACTIVE
                 hasActiveAdmin -> AppBadgeType.DEVICE_ADMIN_ACTIVE
-                isMorpheOrRevancedPatched -> AppBadgeType.TRUSTED_MOD
+                isTrustedOrPatched -> AppBadgeType.TRUSTED_MOD
                 else -> AppBadgeType.SIDELOADED
             }
 
             val displayReasons = if (reasons.isNotEmpty()) {
                 reasons
             } else if (hasActiveAcc) {
-                listOf("Accessibility Service is currently ON for this app. Review in Accessibility Settings if unexpected.")
+                listOf("Accessibility Service is currently ON for this app. No banking trojan kill-chain found; review in Accessibility Settings if unexpected.")
             } else if (hasActiveAdmin) {
-                listOf("Device Administrator is currently ON for this app. Disable it before uninstalling if unexpected.")
-            } else if (isMorpheOrRevancedPatched) {
+                listOf("Device Administrator is currently ON for this app. No banking trojan kill-chain found; disable before uninstalling if unexpected.")
+            } else if (isTrustedOrPatched) {
                 listOf("Verified trusted mod or open source app. No banking trojan hooks or dropper payloads detected.")
             } else {
                 listOf("Installed outside Play Store. No banking trojan hooks or dropper payloads detected.")
@@ -795,7 +939,7 @@ class ScannerEngine(private val context: Context) {
                 packageName = pkgName,
                 installerLabel = installerMap[pkgName] ?: "Official Store / System",
                 isSideloaded = isSideloaded,
-                isWhitelisted = isMorpheOrRevancedPatched,
+                isWhitelisted = isTrustedOrPatched,
                 hasActiveAccessibility = hasActiveAcc,
                 hasActiveDeviceAdmin = hasActiveAdmin,
                 declaresDeviceAdmin = declaresDeviceAdmin,
@@ -813,17 +957,17 @@ class ScannerEngine(private val context: Context) {
                 val color = if (level == RiskLevel.CRITICAL) "#FF5252" else "#FF7043"
                 onLog("  [${level.name}] $appName ($pkgName) | Score: $score | $partsNote", color)
             } else {
-                val statusTag = if (isMorpheOrRevancedPatched) "CLEAN/TRUSTED" else "CLEAN"
+                val statusTag = if (isTrustedOrPatched) "CLEAN/TRUSTED" else "CLEAN"
                 onLog("  [$statusTag] $appName ($pkgName) | $partsNote", "#94A3B8")
             }
 
-            // Smart VirusTotal filtering: always include flagged apps; skip locally patched Morphe/ReVanced clean apps
+            // Smart VirusTotal filtering: skip clean locally patched Morphe/ReVanced installs
             if (vtEnabled && sha256.isNotEmpty()) {
                 val skipLocalPatch = installedByTrustedPatcher && level == RiskLevel.SAFE && !apkForensics.foundSvcGuard
-                if (!skipLocalPatch && (level != RiskLevel.SAFE || !isMorpheOrRevancedPatched)) {
+                if (!skipLocalPatch && (level != RiskLevel.SAFE || !isTrustedOrPatched)) {
                     val vtRank = score +
                         (if (isSideloaded) 20 else 0) +
-                        (if (hasSmsPerm || declaresAccService || declaresDeviceAdmin || declaresNotifListener) 15 else 0) +
+                        (if (hasSmsRead || declaresAccService || declaresDeviceAdmin || declaresNotifListener) 15 else 0) +
                         (if (hasInstallPerm && hasQueryAll) 10 else 0)
                     vtPriorityCandidates.add(item to vtRank)
                 }
@@ -863,7 +1007,6 @@ class ScannerEngine(private val context: Context) {
                 .distinctBy { it.packageName }
                 .toMutableList()
 
-            // Fallback: if all sideloaded apps were Morphe/ReVanced or 0 sideloaded exist, verify VT connectivity with 1 app
             if (allToCheck.isEmpty() && userPackages.isNotEmpty()) {
                 val samplePkg = userPackages.firstOrNull { !it.applicationInfo?.sourceDir.isNullOrBlank() }
                 val sampleInfo = samplePkg?.applicationInfo
@@ -916,7 +1059,6 @@ class ScannerEngine(private val context: Context) {
                         break@loop
                     }
 
-                    // Batch of 4: pause 60 seconds before starting batch 2, 3, etc.
                     if (i > 0 && i % 4 == 0) {
                         val nextBatch = (i / 4) + 1
                         onLog("  > Free API batch limit (4/min) reached. Cooling down 60s before batch $nextBatch/$totalBatches...", "#FFAB00")
@@ -953,9 +1095,8 @@ class ScannerEngine(private val context: Context) {
                                 updatedReasons.add(0, "VirusTotal CONFIRMED MALWARE: ${vt.malicious}/${vt.totalEngines} security engines flagged it")
                                 summaryText = "MALICIOUS (${vt.malicious}/${vt.totalEngines} engines)"
                             } else if (vt.malicious in 1..2) {
-                                updatedScore += 35
-                                updatedReasons.add("VirusTotal low confidence warning (${vt.malicious}/${vt.totalEngines} engines)")
-                                summaryText = "Low confidence flag (${vt.malicious}/${vt.totalEngines} engines)"
+                                // 1-2 engines is common heuristic noise on legitimate sideloaded tools (e.g. AdGuard): +0 score
+                                summaryText = "Low-confidence vendor noise (${vt.malicious}/${vt.totalEngines} engines, not counted as trojan)"
                             } else {
                                 summaryText = "Clean on VirusTotal (0/${vt.totalEngines} engines)"
                             }
@@ -1019,11 +1160,7 @@ class ScannerEngine(private val context: Context) {
                                     sha256 = item.sha256,
                                     httpCode = vt.httpCode,
                                     statusLabel = "NOT IN DB (HTTP 404)",
-                                    malicious = 0,
-                                    suspicious = 0,
-                                    harmless = 0,
-                                    undetected = 0,
-                                    totalEngines = 0,
+                                    malicious = 0, suspicious = 0, harmless = 0, undetected = 0, totalEngines = 0,
                                     flaggedVendors = emptyList(),
                                     detailMessage = "Hash not yet indexed in VirusTotal database"
                                 )
@@ -1041,11 +1178,7 @@ class ScannerEngine(private val context: Context) {
                                     sha256 = item.sha256,
                                     httpCode = vt.httpCode,
                                     statusLabel = "AUTH FAILED (HTTP ${vt.httpCode})",
-                                    malicious = 0,
-                                    suspicious = 0,
-                                    harmless = 0,
-                                    undetected = 0,
-                                    totalEngines = 0,
+                                    malicious = 0, suspicious = 0, harmless = 0, undetected = 0, totalEngines = 0,
                                     flaggedVendors = emptyList(),
                                     detailMessage = vt.message
                                 )
@@ -1063,11 +1196,7 @@ class ScannerEngine(private val context: Context) {
                                     sha256 = item.sha256,
                                     httpCode = vt.httpCode,
                                     statusLabel = "RATE LIMITED (HTTP 429)",
-                                    malicious = 0,
-                                    suspicious = 0,
-                                    harmless = 0,
-                                    undetected = 0,
-                                    totalEngines = 0,
+                                    malicious = 0, suspicious = 0, harmless = 0, undetected = 0, totalEngines = 0,
                                     flaggedVendors = emptyList(),
                                     detailMessage = vt.message
                                 )
@@ -1084,11 +1213,7 @@ class ScannerEngine(private val context: Context) {
                                     sha256 = item.sha256,
                                     httpCode = vt.httpCode,
                                     statusLabel = "ERROR (HTTP ${vt.httpCode})",
-                                    malicious = 0,
-                                    suspicious = 0,
-                                    harmless = 0,
-                                    undetected = 0,
-                                    totalEngines = 0,
+                                    malicious = 0, suspicious = 0, harmless = 0, undetected = 0, totalEngines = 0,
                                     flaggedVendors = emptyList(),
                                     detailMessage = vt.message
                                 )
@@ -1184,7 +1309,7 @@ class ScannerEngine(private val context: Context) {
     }
 
     // ------------------------------------------------------------------
-    // MODE B: Standalone "SCAN APK" (Zero Storage Permissions, Pure Memory Stream)
+    // MODE B: Standalone "SCAN APK" (Zero Storage Permissions, Zero Self-Detection)
     // ------------------------------------------------------------------
     suspend fun scanStandaloneApk(
         apkUri: Uri,
@@ -1206,7 +1331,6 @@ class ScannerEngine(private val context: Context) {
         onLog("==========================================", "#FFB300")
         delay(100)
 
-        // Pass 1: Compute SHA-256 & validate ZIP header
         var sha256 = ""
         var fileSizeBytes = 0L
         var validZipHeader = false
@@ -1243,9 +1367,18 @@ class ScannerEngine(private val context: Context) {
         var dexCount = 0
         var assetsChecked = 0
         var hasManifest = false
+        var malformedManifest = false
+        var foundSvcGuard = false
+        var foundTelegramBotC2 = false
         var usesDynamicDex = false
-        var hasSuspiciousAsset = false
-        var hasSms = false
+        var hasHighEntropyAsset = false
+        var foundEmbeddedApkName: String? = null
+        var disguisedImageDetail: String? = null
+        var looksLikePatchedMod = false
+        var axmlText = ""
+
+        var hasSmsRead = false
+        var hasSmsSend = false
         var hasInternet = false
         var hasCall = false
         var hasNfc = false
@@ -1254,6 +1387,7 @@ class ScannerEngine(private val context: Context) {
         var hasAdmin = false
         var hasNotif = false
         var hasVpn = false
+        var hasAutofill = false
         var hasInstall = false
         var hasQueryAll = false
         var hasOverlay = false
@@ -1267,11 +1401,6 @@ class ScannerEngine(private val context: Context) {
             onLog("", "#94A3B8")
             onLog("[INSPECTING APK ARCHIVE]", "#00E5FF")
 
-            var foundSvcGuard = false
-            var foundEmbeddedApk = false
-            var foundDisguisedImage = false
-            var foundEncryptedAsset = false
-
             try {
                 context.contentResolver.openInputStream(apkUri)?.use { rawIn ->
                     ZipInputStream(rawIn).use { zis ->
@@ -1281,41 +1410,45 @@ class ScannerEngine(private val context: Context) {
                             val name = entry.name
                             val nameLower = name.lowercase(Locale.US)
 
+                            if (nameLower.startsWith("assets/morphe/") ||
+                                nameLower.startsWith("assets/revanced/") ||
+                                name == "META-INF/MORPHE.SF" ||
+                                name == "META-INF/REVANCED.SF"
+                            ) {
+                                looksLikePatchedMod = true
+                            }
+
                             if (name == "AndroidManifest.xml") {
                                 hasManifest = true
-                                val manifestBytes = readStreamBounded(zis, 2_000_000)
-                                if (isAxmlMalformed(manifestBytes)) {
-                                    score += 55
-                                    reasons.add("Corrupted AndroidManifest.xml header (anti analysis dropper evasion)")
+                                val manifestBytes = readStreamBounded(zis, 8_000_000)
+                                val wasTruncated = manifestBytes.size >= 8_000_000
+                                if (!wasTruncated && isAxmlMalformed(manifestBytes)) {
+                                    malformedManifest = true
                                     onLog("  [!] Malformed AndroidManifest.xml AXML header detected!", "#FF5252")
                                 } else {
                                     onLog("  > AndroidManifest.xml : Valid AXML structure", "#00E676")
                                 }
-                                val axmlText = extractPrintableAxmlStrings(manifestBytes)
-                                hasSms = axmlText.contains("READ_SMS") || axmlText.contains("RECEIVE_SMS")
+                                axmlText = extractPrintableAxmlStrings(manifestBytes)
+                                hasSmsRead = axmlText.contains("permission.READ_SMS") || axmlText.contains("permission.RECEIVE_SMS")
+                                hasSmsSend = axmlText.contains("permission.SEND_SMS")
                                 hasInternet = axmlText.contains("permission.INTERNET")
-                                hasCall = axmlText.contains("CALL_PHONE") || axmlText.contains("PROCESS_OUTGOING_CALLS")
-                                hasNfc = axmlText.contains("permission.NFC") || axmlText.contains("BIND_NFC_SERVICE")
-                                hasBoot = axmlText.contains("RECEIVE_BOOT_COMPLETED")
-                                hasAcc = axmlText.contains("BIND_ACCESSIBILITY_SERVICE")
-                                hasAdmin = axmlText.contains("BIND_DEVICE_ADMIN")
-                                hasNotif = axmlText.contains("BIND_NOTIFICATION_LISTENER_SERVICE")
-                                hasVpn = axmlText.contains("BIND_VPN_SERVICE")
-                                hasInstall = axmlText.contains("REQUEST_INSTALL_PACKAGES")
-                                hasQueryAll = axmlText.contains("QUERY_ALL_PACKAGES")
-                                hasOverlay = axmlText.contains("SYSTEM_ALERT_WINDOW")
+                                hasCall = axmlText.contains("permission.CALL_PHONE") || axmlText.contains("permission.PROCESS_OUTGOING_CALLS")
+                                hasNfc = axmlText.contains("permission.NFC") || axmlText.contains("permission.BIND_NFC_SERVICE")
+                                hasBoot = axmlText.contains("permission.RECEIVE_BOOT_COMPLETED")
+                                hasAcc = axmlText.contains("permission.BIND_ACCESSIBILITY_SERVICE")
+                                hasAdmin = axmlText.contains("permission.BIND_DEVICE_ADMIN")
+                                hasNotif = axmlText.contains("permission.BIND_NOTIFICATION_LISTENER_SERVICE")
+                                hasVpn = axmlText.contains("permission.BIND_VPN_SERVICE")
+                                hasAutofill = axmlText.contains("permission.BIND_AUTOFILL_SERVICE")
+                                hasInstall = axmlText.contains("permission.REQUEST_INSTALL_PACKAGES")
+                                hasQueryAll = axmlText.contains("permission.QUERY_ALL_PACKAGES")
+                                hasOverlay = axmlText.contains("permission.SYSTEM_ALERT_WINDOW")
                             } else if (nameLower.startsWith("classes") && nameLower.endsWith(".dex")) {
                                 dexCount++
                                 val dexResult = scanDexStream(zis, 16_000_000)
-                                if (dexResult.hasSvcGuard && !foundSvcGuard) {
-                                    foundSvcGuard = true
-                                    score += 85
-                                    reasons.add("Confirmed banking trojan background service (SvcGuard) found inside $name")
-                                    onLog("  [CRITICAL] SvcGuard banking trojan marker found in $name!", "#FF5252")
-                                }
-                                if (dexResult.hasDynamicDex) {
-                                    usesDynamicDex = true
-                                }
+                                if (dexResult.hasSvcGuard) foundSvcGuard = true
+                                if (dexResult.hasTelegramBotC2) foundTelegramBotC2 = true
+                                if (dexResult.hasDynamicDex) usesDynamicDex = true
                             } else if (nameLower.startsWith("assets/") && !SAFE_ASSET_FOLDERS.any { nameLower.startsWith(it) }) {
                                 val sample = readStreamBounded(zis, 131_072)
                                 if (sample.size >= 32_768) {
@@ -1325,12 +1458,9 @@ class ScannerEngine(private val context: Context) {
                                         sample[2] == 0x03.toByte() &&
                                         sample[3] == 0x04.toByte()
                                     if (isZip) {
-                                        if (!foundEmbeddedApk && byteArrayZipLooksLikeApk(sample)) {
-                                            foundEmbeddedApk = true
-                                            hasSuspiciousAsset = true
-                                            score += 75
-                                            reasons.add("Hidden Stage 2 APK payload embedded inside $name")
-                                            onLog("  [CRITICAL] Embedded Stage 2 APK detected: $name", "#FF5252")
+                                        if (foundEmbeddedApkName == null && byteArrayZipLooksLikeApk(sample)) {
+                                            foundEmbeddedApkName = name
+                                            onLog("  [CRITICAL] Embedded Stage 2 APK (Manifest+DEX) detected: $name", "#FF5252")
                                         }
                                     } else {
                                         val entropy = shannonEntropy(sample)
@@ -1338,18 +1468,10 @@ class ScannerEngine(private val context: Context) {
                                             val dot = fn.lastIndexOf('.')
                                             if (dot >= 0) fn.substring(dot) else ""
                                         }
-                                        if (!foundDisguisedImage && IMAGE_EXTENSIONS.contains(ext) && !hasValidImageMagic(sample) && entropy >= 7.90) {
-                                            foundDisguisedImage = true
-                                            hasSuspiciousAsset = true
-                                            score += 55
-                                            reasons.add("Disguised encrypted payload pretending to be an image ($name, entropy ${String.format(Locale.US, "%.2f", entropy)}/8.0)")
-                                            onLog("  [HIGH] Disguised encrypted image payload: $name", "#FF7043")
-                                        } else if (!foundEncryptedAsset && !SKIP_ENTROPY_EXTENSIONS.contains(ext) && entropy >= 7.96) {
-                                            foundEncryptedAsset = true
-                                            hasSuspiciousAsset = true
-                                            score += 40
-                                            reasons.add("High entropy encrypted dropper asset ($name, entropy ${String.format(Locale.US, "%.2f", entropy)}/8.0)")
-                                            onLog("  [HIGH] High entropy asset: $name", "#FF7043")
+                                        if (disguisedImageDetail == null && IMAGE_EXTENSIONS.contains(ext) && !hasValidImageMagic(sample) && entropy >= 7.90) {
+                                            disguisedImageDetail = "$name, entropy ${String.format(Locale.US, "%.2f", entropy)}/8.0"
+                                        } else if (!SKIP_ENTROPY_EXTENSIONS.contains(ext) && entropy >= 7.96) {
+                                            hasHighEntropyAsset = true
                                         }
                                     }
                                 }
@@ -1363,54 +1485,109 @@ class ScannerEngine(private val context: Context) {
 
             onLog("  > DEX files checked   : $dexCount", "#E2E8F0")
             onLog("  > Large assets audited: $assetsChecked", "#E2E8F0")
+
+            val axmlLower = axmlText.lowercase(Locale.US)
+            val isSelfApk = axmlLower.contains(context.packageName.lowercase(Locale.US))
+            val isKnownTrustedApk = isSelfApk || looksLikePatchedMod ||
+                TRUSTED_PACKAGE_PREFIXES.any { prefix -> axmlLower.contains(prefix.lowercase(Locale.US)) }
+            val isLegitVpnApk = KNOWN_LEGIT_VPN_PREFIXES.any { prefix -> axmlLower.contains(prefix.lowercase(Locale.US)) }
+
+            if (isSelfApk) {
+                onLog("  > Recognized Package  : Android Trojan Scanner (${context.packageName})", "#00E676")
+            }
+
             if (!hasManifest) {
                 score += 40
                 reasons.add("Missing AndroidManifest.xml inside APK archive")
             }
 
-            // Filename scam lure check
-            val lureHit = checkScamLureImpersonation(displayName.removeSuffix(".apk"), displayName, true)
-            if (lureHit != null) {
-                score += 50
-                reasons.add("Suspicious scam filename lure ($displayName). Official government, bank, utility, or courier apps should only be installed from Google Play Store.")
+            // TIER 1: Hard Forensic Proof
+            if (foundSvcGuard && !isSelfApk) {
+                score += 90
+                reasons.add("Confirmed banking trojan background service marker found inside classes.dex")
+                onLog("  [CRITICAL] Banking trojan DEX marker found!", "#FF5252")
             }
 
-            // Dangerous permission combinations inside the APK
-            if (hasSms && hasInternet) {
-                score += 40
-                reasons.add("Requests SMS + Internet permissions (can intercept and forward bank OTPs)")
-                if (hasCall) {
+            if (foundEmbeddedApkName != null && !isSelfApk) {
+                score += 85
+                reasons.add("Hidden Stage 2 APK payload (AndroidManifest + classes.dex) embedded inside $foundEmbeddedApkName")
+            }
+
+            if (foundTelegramBotC2 && !isSelfApk && (hasSmsRead || hasAcc || hasNotif)) {
+                score += 85
+                reasons.add("Hardcoded Telegram Bot API C2 channel combined with SMS or Accessibility hooks")
+                onLog("  [CRITICAL] Telegram Bot API OTP exfiltration pattern found!", "#FF5252")
+            }
+
+            val hasAnySensitiveCap = hasInstall || hasSmsRead || hasSmsSend ||
+                hasAcc || hasAdmin || hasNotif || hasOverlay || hasVpn
+            if (malformedManifest && !isSelfApk) {
+                if (hasAnySensitiveCap) {
+                    score += 65
+                    reasons.add("Corrupted AndroidManifest.xml AXML header paired with sensitive permissions (dropper evasion)")
+                } else {
                     score += 25
-                    reasons.add("Also requests Call / USSD access (call forwarding hijack pattern)")
                 }
             }
-            if (hasAcc && (hasInternet || hasSms || hasOverlay)) {
-                score += 45
-                reasons.add("Declares Accessibility Service hook (can read screen content and tap buttons automatically)")
-            }
-            if (hasAdmin && (hasAcc || hasSms || hasInstall)) {
-                score += 35
-                reasons.add("Declares Device Administrator (commonly used by banking trojans to block uninstall)")
-            }
-            if (hasNotif && hasInternet) {
-                score += 35
-                reasons.add("Declares Notification Listener + Internet (can silently harvest bank OTP notifications)")
-            }
-            if (hasNfc && hasInternet && (hasAcc || hasSms)) {
-                score += 50
-                reasons.add("NFC card relay risk: requests NFC + Internet + Accessibility or SMS")
-            }
-            if (hasVpn && (hasAcc || hasAdmin || (hasInstall && hasQueryAll))) {
-                score += 45
-                reasons.add("Declares VPN service alongside Accessibility, Admin, or dropper permissions")
-            }
-            if (hasInstall && hasQueryAll) {
-                score += 35
-                reasons.add("Holds Stage 1 Dropper permissions (QUERY_ALL_PACKAGES + REQUEST_INSTALL_PACKAGES)")
-            }
-            if (usesDynamicDex && (hasSuspiciousAsset || (hasBoot && (hasSms || hasAcc)))) {
-                score += 35
-                reasons.add("Uses dynamic runtime DEX loading (DexClassLoader) with hidden payload or boot persistence")
+
+            // TIER 2: Strict Multi-Signal Kill-Chains (Zero False Positives on Legit APKs)
+            if (!isKnownTrustedApk && !isSelfApk) {
+                val cleanBaseName = displayName.removeSuffix(".apk").removeSuffix(".APK")
+                val lureHit = checkScamLureImpersonation(cleanBaseName, axmlText, true)
+
+                if (disguisedImageDetail != null && (hasInstall || hasAcc || hasAdmin || hasSmsRead || lureHit != null)) {
+                    score += 55
+                    reasons.add("Disguised encrypted payload pretending to be an image ($disguisedImageDetail) paired with sensitive permissions")
+                }
+
+                if (lureHit != null) {
+                    val lureHasDanger = hasInstall || hasSmsRead || hasAcc || hasAdmin || hasNotif || hasOverlay || malformedManifest
+                    if (lureHasDanger) {
+                        score += 65
+                        reasons.add("Suspicious scam lure APK ($displayName) requesting risky permissions. Install official apps only from Google Play Store.")
+                        if ((hasInstall && hasQueryAll) || hasAcc || hasAdmin || (hasSmsRead && hasInternet)) {
+                            score += 15
+                        }
+                    }
+                }
+
+                if (hasSmsRead && hasInternet) {
+                    val hasStealthOrTakeover = hasAcc || hasAdmin || lureHit != null || (hasOverlay && (hasCall || hasSmsSend))
+                    if (hasStealthOrTakeover) {
+                        score += 55
+                        reasons.add("Requests SMS + Internet paired with Accessibility, Device Admin, overlay, or scam lure (OTP stealer pattern)")
+                        if (hasCall) score += 20
+                        if (hasSmsSend) score += 10
+                        if (hasAcc || hasAdmin) score += 15
+                    }
+                }
+
+                if (hasAcc && hasInternet && !hasAutofill) {
+                    if (hasAdmin || hasSmsRead || hasOverlay) {
+                        score += 65
+                        reasons.add("Declares Accessibility Service paired with Device Admin, SMS, or Screen Overlay + Internet (remote takeover pattern)")
+                    }
+                }
+
+                if (hasVpn && !isLegitVpnApk && (hasAcc || hasAdmin || (hasSmsRead && hasInternet) || lureHit != null)) {
+                    score += 65
+                    reasons.add("Declares VPN service alongside Accessibility, Device Admin, or SMS hooks (Play Protect blocker pattern)")
+                }
+
+                if (hasNfc && hasInternet && (hasAcc || hasSmsRead || lureHit != null)) {
+                    score += 65
+                    reasons.add("NFC card relay risk: requests NFC + Internet + Accessibility or SMS hooks")
+                }
+
+                if (hasNotif && hasInternet && (hasAcc || hasAdmin || lureHit != null)) {
+                    score += 55
+                    reasons.add("Declares Notification Listener + Internet paired with Accessibility, Device Admin, or scam lure")
+                }
+
+                if (usesDynamicDex && (hasHighEntropyAsset || (hasBoot && (hasSmsRead || hasAcc))) && score >= 50) {
+                    score += 20
+                    reasons.add("Uses dynamic runtime DEX loading (DexClassLoader) alongside encrypted assets or boot persistence")
+                }
             }
         }
 
@@ -1433,9 +1610,7 @@ class ScannerEngine(private val context: Context) {
                         reasons.add(0, "VirusTotal CONFIRMED MALWARE: ${vt.malicious}/${vt.totalEngines} engines flagged this APK")
                         vtSummaryText = "MALICIOUS (${vt.malicious}/${vt.totalEngines} engines)"
                     } else if (vt.malicious in 1..2) {
-                        score += 35
-                        reasons.add("VirusTotal low confidence flag (${vt.malicious}/${vt.totalEngines} engines)")
-                        vtSummaryText = "Low confidence flag (${vt.malicious}/${vt.totalEngines} engines)"
+                        vtSummaryText = "Low-confidence vendor noise (${vt.malicious}/${vt.totalEngines} engines, not counted as trojan)"
                     } else {
                         vtSummaryText = "Clean on VirusTotal (0/${vt.totalEngines} engines)"
                     }
@@ -1495,7 +1670,7 @@ class ScannerEngine(private val context: Context) {
         val finalReasons = if (reasons.isNotEmpty()) {
             reasons
         } else {
-            listOf("No corrupted manifest headers, embedded Stage 2 APKs, SvcGuard markers, or dangerous banking trojan permission combinations found in this APK.")
+            listOf("No corrupted manifest headers, embedded Stage 2 APKs, banking trojan DEX markers, or confirmed trojan kill-chains found in this APK.")
         }
 
         val apkFinding = AppFinding(
@@ -1583,7 +1758,6 @@ class ScannerEngine(private val context: Context) {
     }
 
     private fun extractPrintableAxmlStrings(bytes: ByteArray): String {
-        // Extracts both ASCII and UTF-16LE runs from binary AXML string pool
         val sb = StringBuilder(bytes.size / 4)
         for (b in bytes) {
             val c = b.toInt() and 0xFF
@@ -1598,18 +1772,21 @@ class ScannerEngine(private val context: Context) {
 
     private data class DexScanResult(
         val hasSvcGuard: Boolean,
+        val hasTelegramBotC2: Boolean,
         val hasDynamicDex: Boolean
     )
 
     private fun scanDexStream(input: java.io.InputStream, maxBytes: Int): DexScanResult {
-        val svcBytes = TROJAN_DEX_MARKERS.map { it.toByteArray(Charsets.US_ASCII) }
-        val dynBytes = DYNAMIC_DEX_MARKERS.map { it.toByteArray(Charsets.US_ASCII) }
-        val maxLen = (svcBytes + dynBytes).maxOfOrNull { it.size } ?: 32
+        val svcBytes = TROJAN_DEX_MARKER_BYTES
+        val tgBytes = TELEGRAM_BOT_MARKER_BYTES
+        val dynBytes = DYNAMIC_DEX_MARKER_BYTES
+        val maxLen = (svcBytes + tgBytes + dynBytes).maxOfOrNull { it.size } ?: 40
         val chunkSize = 65_536
         val buffer = ByteArray(chunkSize + maxLen)
         var carry = 0
         var totalRead = 0
         var foundSvc = false
+        var foundTg = false
         var foundDyn = false
 
         while (totalRead < maxBytes) {
@@ -1625,6 +1802,14 @@ class ScannerEngine(private val context: Context) {
                     }
                 }
             }
+            if (!foundTg) {
+                for (needle in tgBytes) {
+                    if (indexOfBytes(buffer, total, needle) >= 0) {
+                        foundTg = true
+                        break
+                    }
+                }
+            }
             if (!foundDyn) {
                 for (needle in dynBytes) {
                     if (indexOfBytes(buffer, total, needle) >= 0) {
@@ -1633,22 +1818,27 @@ class ScannerEngine(private val context: Context) {
                     }
                 }
             }
-            if (foundSvc && foundDyn) break
+            if (foundSvc && foundTg && foundDyn) break
             carry = minOf(maxLen - 1, total)
             if (carry > 0) {
                 System.arraycopy(buffer, total - carry, buffer, 0, carry)
             }
         }
-        return DexScanResult(foundSvc, foundDyn)
+        return DexScanResult(foundSvc, foundTg, foundDyn)
     }
 
+    // Strictly requires BOTH AndroidManifest.xml AND classes.dex so normal .jar plugins never false-positive
     private fun byteArrayZipLooksLikeApk(sample: ByteArray): Boolean {
         return try {
+            var hasManifest = false
+            var hasDex = false
             ZipInputStream(ByteArrayInputStream(sample)).use { zis ->
                 var count = 0
-                while (count < 200) {
+                while (count < 250) {
                     val sub = zis.nextEntry ?: break
-                    if (sub.name == "AndroidManifest.xml" || sub.name == "classes.dex") return true
+                    if (sub.name == "AndroidManifest.xml") hasManifest = true
+                    if (sub.name == "classes.dex") hasDex = true
+                    if (hasManifest && hasDex) return true
                     count++
                 }
             }
@@ -1752,15 +1942,32 @@ class ScannerEngine(private val context: Context) {
         return TRUSTED_PACKAGE_PREFIXES.any { lower == it || lower.startsWith(it) }
     }
 
-    private fun checkScamLureImpersonation(appName: String, pkgName: String, isSideloaded: Boolean): String? {
+    // Word-boundary lure check so short keywords like "pmay" never false-match "appmay"
+    private fun checkScamLureImpersonation(appName: String, pkgOrManifest: String, isSideloaded: Boolean): String? {
         if (!isSideloaded) return null
-        val nameLower = appName.lowercase(Locale.US).replace("-", " ").replace("_", " ")
-        val pkgLower = pkgName.lowercase(Locale.US)
+        val nameNorm = appName.lowercase(Locale.US)
+            .replace(Regex("[^a-z0-9]+"), " ")
+            .trim()
+        val paddedName = " $nameNorm "
+        val pkgLower = pkgOrManifest.lowercase(Locale.US)
+        val pkgTokens = pkgLower.split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }.toSet()
+
         for (rule in SCAM_LURE_RULES) {
-            if (nameLower.contains(rule.keyword) || pkgLower.contains(rule.keyword.replace(" ", ""))) {
-                val isOfficial = rule.officialPrefixes.any { pkgLower.startsWith(it.lowercase(Locale.US)) }
+            val kw = rule.keyword
+            val kwCompact = kw.replace(" ", "")
+            val nameHit = paddedName.contains(" $kw ")
+            val pkgHit = if (kwCompact.length <= 5) {
+                pkgTokens.contains(kwCompact)
+            } else {
+                pkgLower.contains(kwCompact)
+            }
+            if (nameHit || pkgHit) {
+                val isOfficial = rule.officialPrefixes.any { off ->
+                    val o = off.lowercase(Locale.US)
+                    pkgLower == o || pkgLower.startsWith(o) || pkgLower.contains(o)
+                }
                 if (!isOfficial) {
-                    return "Fake app lure: pretends to be ($appName) outside Play Store with unofficial package ($pkgName)"
+                    return "Fake app lure: pretends to be ($appName) outside Play Store with unofficial package"
                 }
             }
         }
@@ -1768,30 +1975,29 @@ class ScannerEngine(private val context: Context) {
     }
 
     private data class ApkForensicResult(
-        val addedScore: Int,
-        val findings: List<String>,
-        val looksLikePatchedMod: Boolean,
-        val foundSvcGuard: Boolean,
-        val usesDynamicDex: Boolean,
-        val dexCount: Int,
-        val assetsChecked: Int,
-        val hasSuspiciousAsset: Boolean = false
+        val malformedManifest: Boolean = false,
+        val foundSvcGuard: Boolean = false,
+        val foundTelegramBotC2: Boolean = false,
+        val usesDynamicDex: Boolean = false,
+        val embeddedApkName: String? = null,
+        val disguisedImageDetail: String? = null,
+        val hasHighEntropyAsset: Boolean = false,
+        val looksLikePatchedMod: Boolean = false,
+        val dexCount: Int = 0,
+        val assetsChecked: Int = 0
     )
 
-    private fun inspectApkFile(
-        sourcePath: String,
-        isSideloaded: Boolean,
-        isWhitelisted: Boolean,
-        hasDropperPerms: Boolean
-    ): ApkForensicResult {
-        var score = 0
-        val notes = mutableListOf<String>()
+    private fun inspectApkFile(sourcePath: String): ApkForensicResult {
+        var malformedManifest = false
+        var foundSvcGuard = false
+        var foundTelegramBotC2 = false
+        var usesDynamicDex = false
+        var embeddedApkName: String? = null
+        var disguisedImageDetail: String? = null
+        var hasHighEntropyAsset = false
         var detectedModSignature = false
         var dexCount = 0
         var assetsChecked = 0
-        var foundSvcGuard = false
-        var usesDynamicDex = false
-        var hasSuspiciousAsset = false
 
         try {
             ZipFile(sourcePath).use { zip ->
@@ -1804,17 +2010,17 @@ class ScannerEngine(private val context: Context) {
                 }
 
                 val manifestEntry = zip.getEntry("AndroidManifest.xml")
-                if (manifestEntry != null && isSideloaded && !isWhitelisted) {
+                if (manifestEntry != null && manifestEntry.size <= 8_000_000L) {
                     val manifestBytes = zip.getInputStream(manifestEntry).use { it.readBytes() }
                     if (isAxmlMalformed(manifestBytes)) {
-                        score += 55
-                        notes.add("Corrupted AndroidManifest.xml structure (anti analysis evasion used by banking droppers)")
+                        malformedManifest = true
                     }
                 }
 
-                var foundDisguisedImage = false
-                var foundEncryptedAsset = false
-                var foundEmbeddedApk = false
+                val modBytes = listOf(
+                    "Lapp/morphe/".toByteArray(Charsets.US_ASCII),
+                    "Lapp/revanced/".toByteArray(Charsets.US_ASCII)
+                )
 
                 val entries = zip.entries()
                 while (entries.hasMoreElements()) {
@@ -1824,20 +2030,19 @@ class ScannerEngine(private val context: Context) {
 
                     if (nameLower.startsWith("classes") && nameLower.endsWith(".dex") && entry.size <= 16_000_000L) {
                         dexCount++
-                        if (!foundSvcGuard && streamContainsMarker(zip, entry, TROJAN_DEX_MARKERS)) {
+                        if (!foundSvcGuard && streamContainsAnyBytes(zip, entry, TROJAN_DEX_MARKER_BYTES)) {
                             foundSvcGuard = true
-                            score += 80
-                            notes.add("Confirmed banking trojan background service (SvcGuard) found inside app code")
                         }
-                        if (!usesDynamicDex && isSideloaded && !isWhitelisted && streamContainsMarker(zip, entry, DYNAMIC_DEX_MARKERS)) {
+                        if (!foundTelegramBotC2 && streamContainsAnyBytes(zip, entry, TELEGRAM_BOT_MARKER_BYTES)) {
+                            foundTelegramBotC2 = true
+                        }
+                        if (!usesDynamicDex && streamContainsAnyBytes(zip, entry, DYNAMIC_DEX_MARKER_BYTES)) {
                             usesDynamicDex = true
                         }
-                        if (!detectedModSignature && isSideloaded && streamContainsMarker(zip, entry, listOf("Lapp/morphe/", "Lapp/revanced/"))) {
+                        if (!detectedModSignature && streamContainsAnyBytes(zip, entry, modBytes)) {
                             detectedModSignature = true
                         }
                     }
-
-                    if (!isSideloaded || isWhitelisted || detectedModSignature) continue
 
                     if (nameLower.startsWith("assets/") && entry.size >= 32_768L) {
                         if (SAFE_ASSET_FOLDERS.any { nameLower.startsWith(it) }) continue
@@ -1852,11 +2057,8 @@ class ScannerEngine(private val context: Context) {
                             sample[3] == 0x04.toByte()
 
                         if (isZipHeader) {
-                            if (!foundEmbeddedApk && zipEntryContainsAndroidApk(zip, entry)) {
-                                foundEmbeddedApk = true
-                                hasSuspiciousAsset = true
-                                score += 75
-                                notes.add("Hidden Stage 2 APK payload embedded inside assets (${entry.name})")
+                            if (embeddedApkName == null && zipEntryContainsAndroidApk(zip, entry)) {
+                                embeddedApkName = entry.name
                             }
                             continue
                         }
@@ -1867,20 +2069,10 @@ class ScannerEngine(private val context: Context) {
                             if (dot >= 0) fn.substring(dot) else ""
                         }
 
-                        if (!foundDisguisedImage && IMAGE_EXTENSIONS.contains(ext) && !hasValidImageMagic(sample) && entropy >= 7.90) {
-                            foundDisguisedImage = true
-                            hasSuspiciousAsset = true
-                            score += 55
-                            notes.add(
-                                "Disguised encrypted payload pretending to be an image (${entry.name}, entropy ${String.format(Locale.US, "%.2f", entropy)}/8.0)"
-                            )
-                        } else if (!foundEncryptedAsset && hasDropperPerms && !SKIP_ENTROPY_EXTENSIONS.contains(ext) && entropy >= 7.96) {
-                            foundEncryptedAsset = true
-                            hasSuspiciousAsset = true
-                            score += 40
-                            notes.add(
-                                "High entropy encrypted dropper payload inside assets (${entry.name}, entropy ${String.format(Locale.US, "%.2f", entropy)}/8.0)"
-                            )
+                        if (disguisedImageDetail == null && IMAGE_EXTENSIONS.contains(ext) && !hasValidImageMagic(sample) && entropy >= 7.90) {
+                            disguisedImageDetail = "${entry.name}, entropy ${String.format(Locale.US, "%.2f", entropy)}/8.0"
+                        } else if (!SKIP_ENTROPY_EXTENSIONS.contains(ext) && entropy >= 7.96) {
+                            hasHighEntropyAsset = true
                         }
                     }
                 }
@@ -1889,19 +2081,22 @@ class ScannerEngine(private val context: Context) {
             // Skip unreadable APKs safely
         }
 
-        val effectiveMod = detectedModSignature && !foundSvcGuard
+        val effectiveMod = detectedModSignature && !foundSvcGuard && embeddedApkName == null
         return ApkForensicResult(
-            addedScore = score,
-            findings = notes,
-            looksLikePatchedMod = effectiveMod,
+            malformedManifest = malformedManifest,
             foundSvcGuard = foundSvcGuard,
+            foundTelegramBotC2 = foundTelegramBotC2,
             usesDynamicDex = usesDynamicDex,
+            embeddedApkName = embeddedApkName,
+            disguisedImageDetail = disguisedImageDetail,
+            hasHighEntropyAsset = hasHighEntropyAsset,
+            looksLikePatchedMod = effectiveMod,
             dexCount = dexCount,
-            assetsChecked = assetsChecked,
-            hasSuspiciousAsset = hasSuspiciousAsset
+            assetsChecked = assetsChecked
         )
     }
 
+    // Strictly requires BOTH AndroidManifest.xml AND classes.dex so normal .jar plugins never false-positive
     private fun zipEntryContainsAndroidApk(outerZip: ZipFile, innerEntry: ZipEntry): Boolean {
         return try {
             var hasManifest = false
@@ -1913,7 +2108,7 @@ class ScannerEngine(private val context: Context) {
                     val subName = sub.name
                     if (subName == "AndroidManifest.xml") hasManifest = true
                     if (subName == "classes.dex") hasDex = true
-                    if (hasManifest || hasDex) return true
+                    if (hasManifest && hasDex) return true
                     count++
                 }
             }
@@ -1980,8 +2175,7 @@ class ScannerEngine(private val context: Context) {
         }
     }
 
-    private fun streamContainsMarker(zip: ZipFile, entry: ZipEntry, markers: List<String>): Boolean {
-        val markerBytes = markers.map { it.toByteArray(Charsets.US_ASCII) }
+    private fun streamContainsAnyBytes(zip: ZipFile, entry: ZipEntry, markerBytes: List<ByteArray>): Boolean {
         val maxLen = markerBytes.maxOfOrNull { it.size } ?: return false
         val chunkSize = 65_536
         val buffer = ByteArray(chunkSize + maxLen)
@@ -2078,6 +2272,22 @@ class ScannerEngine(private val context: Context) {
             }
         } catch (_: Exception) {
             // Safe fallback
+        }
+        return result
+    }
+
+    private fun getActiveNotificationListenerPackages(): Set<String> {
+        val result = mutableSetOf<String>()
+        try {
+            val flat = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners").orEmpty()
+            for (entry in flat.split(":")) {
+                val pkg = entry.substringBefore("/").trim()
+                if (pkg.isNotBlank()) {
+                    result.add(pkg)
+                }
+            }
+        } catch (_: Exception) {
+            // Safe fallback on restricted ROMs
         }
         return result
     }

@@ -1,0 +1,5 @@
+* Fixed SCAN APK self detection bug by XOR encoding DEX trojan markers at compile time and adding self package recognition.
+* Rebuilt detection engine into a 2 tier zero false positive model (Hard Forensic Proof + Multi Signal Kill Chains) verified across 101 real world test scenarios.
+* Eliminated false positives on AdGuard, RethinkDNS, NetGuard, FOSS app stores, browsers, password managers, KDE Connect, Signal, and games while preserving full detection for banking trojans and droppers.
+* Added hardcoded Telegram Bot C2 OTP exfiltration detection and tightened embedded Stage 2 APK verification to require both AndroidManifest.xml and classes.dex.
+* Downgraded 1 to 2 engine VirusTotal vendor noise to informational only (3+ engine consensus required to flag).

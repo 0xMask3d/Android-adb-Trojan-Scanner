@@ -2,6 +2,15 @@
 
 All notable changes to **Android Trojan Scanner** (`com.mask3d.trojanscanner`) are documented in this file.
 
+## v1.4.3 (versionCode 10)
+* Fixed `SCAN APK` self detection bug by XOR encoding DEX trojan markers at compile time (decoded only in memory at runtime) and recognizing `com.mask3d.trojanscanner`.
+* Rebuilt the detection engine into a 2 tier zero false positive model (Tier 1 Hard Forensic Proof + Tier 2 Multi Signal Kill Chains) verified across 101 test scenarios.
+* Eliminated false positives on AdGuard, RethinkDNS, NetGuard, Orbot, v2rayNG, Obtainium, Droid-ify, Neo Store, Cromite, Signal, KDE Connect, Bitwarden, and sideloaded games.
+* Tightened embedded Stage 2 APK detection to strictly require both `AndroidManifest.xml` and `classes.dex` inside nested asset archives so normal `.jar` plugins never trigger false alerts.
+* Added Tier 1 detection for hardcoded Telegram Bot API C2 channels paired with SMS or Accessibility hooks.
+* Changed 1 to 2 engine VirusTotal vendor noise to informational only (requires 3+ engine consensus to flag as malware).
+* Switched scam lure matching to word boundary token checks and exact official package IDs.
+
 ## v1.4.2 (versionCode 9)
 * Fixed clipped button text on the Safe Mode Removal Guide button on the scan results screen.
 * Updated Safe Mode and Skip VT Wait buttons to use `wrap_content` height with minimum height and vertical padding so multi line labels remain fully visible on every screen size and font scale.

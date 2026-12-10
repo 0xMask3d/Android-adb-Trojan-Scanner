@@ -50,6 +50,9 @@ jobs:
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > release.keystore
             echo "KEYSTORE_FILE=release.keystore" >> "$GITHUB_ENV"
+            echo "KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
           else
             keytool -genkeypair -v \
               -keystore release.keystore \
@@ -103,17 +106,15 @@ jobs:
           overwrite_files: true
           fail_on_unmatched_files: true
           body: |
-            ### Android Trojan Scanner ${{ steps.meta.outputs.tag }} (Standalone APK — No PC, No Root, No Shizuku)
+            ### Android Trojan Scanner ${{ steps.meta.outputs.tag }} (Standalone APK: No PC, No Root, No Shizuku)
 
-            Automatically compiled and signed from source via GitHub Actions.
+            Automatically compiled and signed with the permanent release keystore via GitHub Actions.
 
             **What's New in ${{ steps.meta.outputs.tag }}:**
-            - **Interactive 4-Box Dashboard:**
-              - **Apps:** Opens Android's All Installed Apps settings directly.
-              - **Sideload:** Opens the full list of sideloaded apps on your device, each with a separate **UNINSTALL** button leading straight to its App Info page.
-              - **Access.:** Shows every app with active Accessibility Service permissions enabled, each with its own **UNINSTALL** (App Info) button.
-              - **Threats:** Shows all detected banking trojans / droppers, each with its own **UNINSTALL** (App Info) button.
-            - **100% Private & Zero Cloud Uploads:** Nothing is saved to your device storage, no app lists are ever uploaded, and offline scans make zero network connections.
+            - Permanently signed release build ready for direct in-place updates
+            - Added MIT License, Privacy Policy, and F-Droid Fastlane metadata
+            - Reproducible build configuration (`dependenciesInfo` disabled)
+            - Interactive 4-box dashboard for Apps, Sideload, Accessibility, and Threats
 
             Download **`Android-Trojan-Scanner-${{ steps.meta.outputs.tag }}.apk`** below to install on Android 7.0+.
           files: |

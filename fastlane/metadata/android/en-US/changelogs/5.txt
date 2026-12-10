@@ -1,0 +1,3 @@
+* Enabled permanent release signing and reproducible build metadata for F-Droid.
+* Added MIT License, Privacy Policy, and Fastlane store listing metadata.
+* Interactive 4 box dashboard for Apps, Sideload, Accessibility, and Threats with per app App Info shortcuts.

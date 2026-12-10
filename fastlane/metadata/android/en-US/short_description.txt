@@ -1,0 +1,1 @@
+Offline scanner for banking trojans, hidden apps, and dropper APKs.

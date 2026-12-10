@@ -14,8 +14,13 @@ android {
         applicationId = "com.mask3d.trojanscanner"
         minSdk = 24
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.3.0"
+        versionCode = 5
+        versionName = "1.3.1"
+    }
+
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
     }
 
     signingConfigs {
@@ -42,10 +47,8 @@ android {
                 "proguard-rules.pro"
             )
             val relConfig = signingConfigs.getByName("release")
-            signingConfig = if (relConfig.storeFile != null && relConfig.storeFile!!.exists()) {
-                relConfig
-            } else {
-                signingConfigs.getByName("debug")
+            if (relConfig.storeFile != null && relConfig.storeFile!!.exists()) {
+                signingConfig = relConfig
             }
         }
     }

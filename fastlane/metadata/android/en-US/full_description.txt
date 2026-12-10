@@ -1,9 +1,10 @@
-Android Trojan Scanner is a lightweight, open source forensic scanner that checks your Android phone for banking trojans, hidden launcherless apps, active Accessibility spyware hooks, and two stage APK droppers without needing root, Shizuku, a PC, or runtime permission popups.
+Android Trojan Scanner is a lightweight, open source forensic scanner built to detect banking trojans, hidden launcherless apps, active Accessibility spyware hooks, Device Admin locks, and two stage APK droppers on Android devices without root, Shizuku, a PC, or runtime permission popups.
 
 Key Features:
-* Offline 4 Pass Forensic Engine: Inspects installed APK archives directly on your device for malformed AndroidManifest headers, embedded Stage 2 APKs, disguised encrypted payloads, public AOSP testkey signatures, SvcGuard background markers, and banking or government scam lures.
-* Hidden App & Spyware Hook Audit: Exposes installed apps that hide their home screen icons and flags sideloaded apps holding active Accessibility Service or Device Administrator privileges.
-* Universal OEM Verification: Verifies genuine system signing keys and official updaters across OnePlus, Xiaomi, Redmi, POCO, Samsung, Vivo, Oppo, Realme, Nothing, Motorola, and Pixel so built in phone apps are not falsely flagged.
-* Interactive 4 Box Dashboard: Tap Apps to open System App Settings, or inspect Sideload, Active Accessibility, and Threat lists with direct App Info shortcuts for every app.
-* Optional VirusTotal Check: Runs completely offline by default, or lets you paste your own free VirusTotal API key to check suspicious APK SHA-256 hashes without uploading any files.
-* Complete Privacy: Zero ads, zero trackers, nothing written to device storage, and no cloud uploads.
+* Scan APK Files In Memory: Inspect downloaded APK files using Android's system picker with zero storage permissions before installing them.
+* Offline 4 Pass Forensic Engine: Inspects installed APK archives directly on your phone for malformed AndroidManifest headers, embedded Stage 2 APKs, disguised encrypted payloads, public AOSP testkey signatures, SvcGuard background markers, and dynamic DEX loaders.
+* Trojan Hook & Fraud Detection: Detects launcherless hidden icon apps, active Accessibility Services, active Device Administrators, Notification Listener OTP stealers, Call/USSD forwarding hijacks, NFC relay malware, fake VPN Play Protect blockers, and Indian scam lures (fake mParivahan, MyJio, IPTV, Wedding Cards, Electricity Bills, Courier, Credit Card Protection, and Bank KYC).
+* Screen Mirroring & Device Posture Monitor: Flags active non default virtual displays or casting sessions, checks Android security patch age, and reports USB Debugging status with zero permissions.
+* Universal OEM Verification: Automatically verifies genuine system signing keys and preloaded updaters across OnePlus, Xiaomi, Redmi, POCO, Samsung, Vivo, Oppo, Realme, Nothing, Motorola, and Pixel so built in phone apps are not falsely flagged.
+* Smart VirusTotal API v3 Support: Runs 100% offline by default, or lets you paste your own free VirusTotal API key for automatic batch of 4 SHA256 lookups (with 60 second cooldowns, skip wait control, and smart skipping of locally patched Morphe/ReVanced apps). No APK files are ever uploaded.
+* Complete Privacy: Zero ads, zero trackers, zero scan logs saved to storage, and zero background network calls on launch.

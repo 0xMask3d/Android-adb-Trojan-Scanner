@@ -17,24 +17,24 @@
             android:id="@+id/rootContent"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:gravity="center"
+            android:gravity="top"
             android:orientation="vertical"
-            android:paddingStart="20dp"
-            android:paddingEnd="20dp"
+            android:paddingStart="18dp"
+            android:paddingEnd="18dp"
             android:paddingTop="8dp"
-            android:paddingBottom="16dp">
+            android:paddingBottom="18dp">
 
-            <!-- Centered App Header -->
+            <!-- App Header with Version Pill -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center"
                 android:orientation="vertical"
-                android:paddingBottom="18dp">
+                android:paddingBottom="14dp">
 
                 <ImageView
-                    android:layout_width="56dp"
-                    android:layout_height="56dp"
+                    android:layout_width="52dp"
+                    android:layout_height="52dp"
                     android:contentDescription="@string/app_name"
                     android:src="@drawable/ic_shield_fg" />
 
@@ -53,120 +53,104 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:gravity="center"
-                    android:text="Banking Trojan &amp; Dropper Audit • No Root • No PC"
+                    android:text="Banking Trojan &amp; Dropper Forensic Audit • No Root • No PC"
                     android:textColor="@color/text_secondary"
-                    android:textSize="12sp" />
+                    android:textSize="11.5sp" />
+
+                <TextView
+                    android:id="@+id/tvVersionBadge"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/bg_chip"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:paddingTop="4dp"
+                    android:paddingBottom="4dp"
+                    android:text="v1.4.0 (Installed)"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="11sp" />
             </LinearLayout>
 
-            <!-- STATE 1: SIMPLE TAP ONLY SETUP CARD -->
+            <!-- Optional Update Available Banner (Hidden until newer GitHub release detected) -->
+            <LinearLayout
+                android:id="@+id/layoutUpdateBanner"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp"
+                android:background="@drawable/bg_update_banner"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackground"
+                android:gravity="center"
+                android:orientation="horizontal"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
+                android:paddingTop="12dp"
+                android:paddingBottom="12dp"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/tvUpdateBannerText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:text="Update Available • Tap to Download from GitHub ↗"
+                    android:textColor="@color/text_primary"
+                    android:textSize="12.5sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <!-- STATE 1: HOME SCREEN -->
             <LinearLayout
                 android:id="@+id/cardSetup"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="@drawable/bg_card"
-                android:orientation="vertical"
-                android:padding="20dp">
+                android:orientation="vertical">
 
-                <TextView
+                <!-- 3 Identically Sized Flat Action Buttons -->
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnScanApk"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center"
-                    android:text="Scan Your Phone in 1 Tap"
-                    android:textColor="@color/accent_cyan"
-                    android:textSize="18sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:gravity="center"
-                    android:lineSpacingExtra="4dp"
-                    android:text="Detects fake mParivahan / MyJio / IPTV banking trojans, active Accessibility spyware, hidden APK droppers, and OTP stealers."
-                    android:textColor="@color/text_secondary"
-                    android:textSize="13.5sp" />
-
-                <View
-                    android:layout_width="match_parent"
-                    android:layout_height="1dp"
-                    android:layout_marginTop="16dp"
-                    android:layout_marginBottom="16dp"
-                    android:background="@color/border_subtle" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center"
-                    android:text="Use VirusTotal Cloud Check?"
-                    android:textColor="@color/text_primary"
-                    android:textSize="16sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:gravity="center"
-                    android:text="Tap NO for a fast 100% offline scan, or tap YES if you have a VirusTotal API key."
-                    android:textColor="@color/text_secondary"
-                    android:textSize="12.5sp" />
+                    android:layout_height="54dp"
+                    android:elevation="0dp"
+                    android:stateListAnimator="@null"
+                    android:text="SCAN APK"
+                    android:textColor="@color/bg_dark"
+                    android:textSize="14sp"
+                    android:textStyle="bold"
+                    app:backgroundTint="#FFB300"
+                    app:cornerRadius="12dp" />
 
                 <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnNoOffline"
+                    android:id="@+id/btnOfflineScan"
                     android:layout_width="match_parent"
-                    android:layout_height="56dp"
-                    android:layout_marginTop="16dp"
-                    android:text="NO, START QUICK OFFLINE SCAN"
+                    android:layout_height="54dp"
+                    android:layout_marginTop="10dp"
+                    android:elevation="0dp"
+                    android:stateListAnimator="@null"
+                    android:text="OFFLINE SCAN"
                     android:textColor="@color/bg_dark"
-                    android:textSize="13.5sp"
+                    android:textSize="14sp"
                     android:textStyle="bold"
                     app:backgroundTint="@color/accent_green"
                     app:cornerRadius="12dp" />
 
                 <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnYesVt"
-                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    android:id="@+id/btnVirusTotalScan"
                     android:layout_width="match_parent"
                     android:layout_height="54dp"
                     android:layout_marginTop="10dp"
-                    android:text="YES, I HAVE A VIRUSTOTAL API KEY"
-                    android:textColor="@color/accent_cyan"
-                    android:textSize="13.5sp"
+                    android:elevation="0dp"
+                    android:stateListAnimator="@null"
+                    android:text="VIRUSTOTAL SCAN"
+                    android:textColor="@color/bg_dark"
+                    android:textSize="14sp"
                     android:textStyle="bold"
-                    app:cornerRadius="12dp"
-                    app:strokeColor="@color/accent_cyan"
-                    app:strokeWidth="1.5dp" />
+                    app:backgroundTint="@color/accent_cyan"
+                    app:cornerRadius="12dp" />
 
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:gravity="center"
-                    android:orientation="horizontal">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Need a free key?"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="12.5sp" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnGetKeyHome"
-                        style="@style/Widget.MaterialComponents.Button.TextButton"
-                        android:layout_width="wrap_content"
-                        android:layout_height="38dp"
-                        android:layout_marginStart="4dp"
-                        android:minWidth="0dp"
-                        android:paddingStart="10dp"
-                        android:paddingEnd="10dp"
-                        android:text="Get VirusTotal API →"
-                        android:textAllCaps="false"
-                        android:textColor="@color/accent_cyan"
-                        android:textSize="12.5sp"
-                        android:textStyle="bold" />
-                </LinearLayout>
-
+                <!-- Hidden VirusTotal API Key Box (Appears ONLY when VIRUSTOTAL SCAN is tapped) -->
                 <LinearLayout
                     android:id="@+id/layoutVtBox"
                     android:layout_width="match_parent"
@@ -182,7 +166,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginBottom="8dp"
-                        android:text="Saved VirusTotal API key loaded!"
+                        android:text="Saved VirusTotal API key loaded."
                         android:textColor="@color/accent_green"
                         android:textSize="12sp"
                         android:visibility="gone" />
@@ -211,41 +195,304 @@
                             android:id="@+id/btnPasteKey"
                             style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                             android:layout_width="0dp"
-                            android:layout_height="48dp"
+                            android:layout_height="46dp"
                             android:layout_marginEnd="6dp"
                             android:layout_weight="1"
                             android:text="PASTE KEY"
                             android:textColor="@color/text_primary"
-                            android:textSize="12.5sp"
+                            android:textSize="12sp"
                             app:cornerRadius="10dp"
                             app:strokeColor="@color/border_subtle" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnStartVtScan"
                             android:layout_width="0dp"
-                            android:layout_height="48dp"
+                            android:layout_height="46dp"
                             android:layout_marginStart="6dp"
                             android:layout_weight="1.3"
                             android:text="SAVE &amp; SCAN"
                             android:textColor="@color/bg_dark"
-                            android:textSize="12.5sp"
+                            android:textSize="12sp"
                             android:textStyle="bold"
                             app:backgroundTint="@color/accent_cyan"
                             app:cornerRadius="10dp" />
                     </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:gravity="center"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Batch of 4 with 60s cooldown •"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="11sp" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnGetKeyHome"
+                            style="@style/Widget.MaterialComponents.Button.TextButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="34dp"
+                            android:minWidth="0dp"
+                            android:paddingStart="6dp"
+                            android:paddingEnd="6dp"
+                            android:text="Get Free Key →"
+                            android:textAllCaps="false"
+                            android:textColor="@color/accent_cyan"
+                            android:textSize="11.5sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
                 </LinearLayout>
+
+                <!-- Audit Capabilities Grid -->
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="18dp"
+                    android:layout_marginBottom="8dp"
+                    android:letterSpacing="0.06"
+                    android:text="AUDIT CAPABILITIES"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <!-- Row 1 -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginEnd="5dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_cap_card"
+                        android:orientation="vertical"
+                        android:padding="11dp">
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="● 4 Pass Forensic Engine"
+                            android:textColor="@color/text_primary"
+                            android:textSize="11.5sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="3dp"
+                            android:text="Manifest, DEX, assets, testkeys"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="10.5sp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginStart="5dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_cap_card"
+                        android:orientation="vertical"
+                        android:padding="11dp">
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="● Accessibility &amp; Admin"
+                            android:textColor="@color/text_primary"
+                            android:textSize="11.5sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="3dp"
+                            android:text="Active uninstall blockers"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="10.5sp" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- Row 2 -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginEnd="5dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_cap_card"
+                        android:orientation="vertical"
+                        android:padding="11dp">
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="● OTP &amp; USSD Hijack"
+                            android:textColor="@color/text_primary"
+                            android:textSize="11.5sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="3dp"
+                            android:text="Notification &amp; SMS hooks"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="10.5sp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginStart="5dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_cap_card"
+                        android:orientation="vertical"
+                        android:padding="11dp">
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="● Hidden Icon Apps"
+                            android:textColor="@color/text_primary"
+                            android:textSize="11.5sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="3dp"
+                            android:text="Launcherless trojan check"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="10.5sp" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- Row 3 -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginEnd="5dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_cap_card"
+                        android:orientation="vertical"
+                        android:padding="11dp">
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="● Screen Mirroring"
+                            android:textColor="@color/text_primary"
+                            android:textSize="11.5sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="3dp"
+                            android:text="Active cast &amp; virtual displays"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="10.5sp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginStart="5dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_cap_card"
+                        android:orientation="vertical"
+                        android:padding="11dp">
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="● Call &amp; NFC Audit"
+                            android:textColor="@color/text_primary"
+                            android:textSize="11.5sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="3dp"
+                            android:text="Relay fraud &amp; fake VPNs"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="10.5sp" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- Live Device Posture Strip -->
+                <TextView
+                    android:id="@+id/tvSecurityPosture"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_cap_card"
+                    android:gravity="center"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
+                    android:paddingTop="9dp"
+                    android:paddingBottom="9dp"
+                    android:text="Patch: Checking • USB Debug: Off • Virtual Displays: None"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="11sp" />
+
+                <!-- Safe Mode Removal Guide Button -->
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnSafeModeHome"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="46dp"
+                    android:layout_marginTop="10dp"
+                    android:text="Safe Mode Trojan Removal Guide"
+                    android:textAllCaps="false"
+                    android:textColor="@color/text_primary"
+                    android:textSize="12.5sp"
+                    app:cornerRadius="10dp"
+                    app:strokeColor="@color/border_subtle" />
+
+                <!-- On-Demand GitHub Update Check (F-Droid safe: zero startup network call) -->
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnCheckUpdates"
+                    style="@style/Widget.MaterialComponents.Button.TextButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="38dp"
+                    android:layout_marginTop="4dp"
+                    android:text="Check for Updates"
+                    android:textAllCaps="false"
+                    android:textColor="@color/accent_cyan"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
 
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
+                    android:layout_marginTop="4dp"
                     android:gravity="center"
-                    android:text="Saves nothing to storage • Never uploads files or app lists"
+                    android:text="100% Offline • Zero Data Saved • F-Droid Compliant"
                     android:textColor="#64748B"
                     android:textSize="11sp" />
             </LinearLayout>
 
-            <!-- STATE 2: LIVE CMD TERMINAL CONSOLE -->
+            <!-- STATE 2: SCROLLABLE LIVE CMD TERMINAL CONSOLE -->
             <LinearLayout
                 android:id="@+id/cardTerminal"
                 android:layout_width="match_parent"
@@ -260,9 +507,9 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:fontFamily="monospace"
-                    android:text="● ● ●   LIVE FORENSIC CONSOLE"
+                    android:text="● ● ●   LIVE FORENSIC CONSOLE (SCROLLABLE)"
                     android:textColor="@color/accent_cyan"
-                    android:textSize="12sp"
+                    android:textSize="11.5sp"
                     android:textStyle="bold" />
 
                 <ProgressBar
@@ -284,11 +531,28 @@
                     android:textColor="@color/text_secondary"
                     android:textSize="12sp" />
 
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnSkipVtWait"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="40dp"
+                    android:layout_marginTop="8dp"
+                    android:text="SKIP VT WAIT &amp; SHOW RESULTS"
+                    android:textColor="#FFB300"
+                    android:textSize="11.5sp"
+                    android:textStyle="bold"
+                    android:visibility="gone"
+                    app:cornerRadius="8dp"
+                    app:strokeColor="#FFB300" />
+
                 <ScrollView
                     android:id="@+id/scrollTerminal"
                     android:layout_width="match_parent"
-                    android:layout_height="320dp"
-                    android:layout_marginTop="10dp">
+                    android:layout_height="340dp"
+                    android:layout_marginTop="10dp"
+                    android:fadeScrollbars="false"
+                    android:nestedScrollingEnabled="true"
+                    android:scrollbars="vertical">
 
                     <TextView
                         android:id="@+id/tvTerminal"
@@ -296,7 +560,9 @@
                         android:layout_height="wrap_content"
                         android:fontFamily="monospace"
                         android:lineSpacingExtra="3dp"
+                        android:paddingEnd="6dp"
                         android:textColor="@color/text_primary"
+                        android:textIsSelectable="true"
                         android:textSize="11.5sp" />
                 </ScrollView>
             </LinearLayout>
@@ -337,8 +603,42 @@
                         android:textSize="13.5sp" />
                 </LinearLayout>
 
+                <!-- Compact Clickable VirusTotal Summary Card -->
+                <LinearLayout
+                    android:id="@+id/cardVtSummary"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:background="@drawable/bg_update_banner"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:foreground="?attr/selectableItemBackground"
+                    android:orientation="vertical"
+                    android:padding="12dp"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:id="@+id/tvVtSummaryTitle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="VirusTotal API v3"
+                        android:textColor="@color/accent_cyan"
+                        android:textSize="12.5sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvVtSummaryBody"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:lineSpacingExtra="2dp"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="11.5sp" />
+                </LinearLayout>
+
                 <!-- 4 Tappable Stat Boxes -->
                 <LinearLayout
+                    android:id="@+id/layoutStatRow"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
@@ -472,6 +772,7 @@
                 </LinearLayout>
 
                 <TextView
+                    android:id="@+id/tvStatHint"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
@@ -480,6 +781,7 @@
                     android:textColor="#64748B"
                     android:textSize="11sp" />
 
+                <!-- Log, Copy & Share Row -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -491,11 +793,13 @@
                         style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                         android:layout_width="0dp"
                         android:layout_height="44dp"
-                        android:layout_marginEnd="4dp"
+                        android:layout_marginEnd="3dp"
                         android:layout_weight="1"
+                        android:paddingStart="4dp"
+                        android:paddingEnd="4dp"
                         android:text="SHOW CMD LOG"
                         android:textColor="@color/accent_cyan"
-                        android:textSize="11sp"
+                        android:textSize="10.5sp"
                         app:cornerRadius="10dp"
                         app:strokeColor="@color/border_subtle" />
 
@@ -504,14 +808,45 @@
                         style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                         android:layout_width="0dp"
                         android:layout_height="44dp"
-                        android:layout_marginStart="4dp"
+                        android:layout_marginStart="3dp"
+                        android:layout_marginEnd="3dp"
                         android:layout_weight="1"
+                        android:paddingStart="4dp"
+                        android:paddingEnd="4dp"
                         android:text="COPY REPORT"
                         android:textColor="@color/text_primary"
-                        android:textSize="11sp"
+                        android:textSize="10.5sp"
+                        app:cornerRadius="10dp"
+                        app:strokeColor="@color/border_subtle" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnShareReport"
+                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="44dp"
+                        android:layout_marginStart="3dp"
+                        android:layout_weight="0.85"
+                        android:paddingStart="4dp"
+                        android:paddingEnd="4dp"
+                        android:text="SHARE"
+                        android:textColor="@color/accent_green"
+                        android:textSize="10.5sp"
                         app:cornerRadius="10dp"
                         app:strokeColor="@color/border_subtle" />
                 </LinearLayout>
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnSafeModeResults"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="42dp"
+                    android:layout_marginTop="8dp"
+                    android:text="Safe Mode Removal Guide (If Uninstall Is Blocked)"
+                    android:textAllCaps="false"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="11.5sp"
+                    app:cornerRadius="10dp"
+                    app:strokeColor="@color/border_subtle" />
 
                 <TextView
                     android:id="@+id/tvFindingsHeader"

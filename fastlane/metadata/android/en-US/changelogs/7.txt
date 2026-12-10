@@ -1,0 +1,6 @@
+* Added SCAN APK mode to audit downloaded APK files in memory with zero storage permissions.
+* Redesigned home screen with three equal flat action buttons, live device posture bar, and Safe Mode guide.
+* Fixed scrollable CMD forensic log during active scans and on the results screen.
+* Added VirusTotal batch of 4 scanning with automatic 60 second cooldown, screen wake lock, skip wait button, and Morphe/ReVanced patch filtering.
+* Added hidden launcherless app detection, active Device Admin & Notification Listener OTP checks, Screen Mirroring monitor, Call/USSD hijack, NFC relay, Fake VPN, dynamic DEX loading, and expanded Indian scam lure rules.
+* Added View on VirusTotal, Copy SHA256, Share Report, and on demand GitHub update check.

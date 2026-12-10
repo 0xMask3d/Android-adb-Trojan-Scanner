@@ -11,7 +11,9 @@ enum class AppBadgeType {
     SUSPICIOUS,
     TRUSTED_MOD,
     SIDELOADED,
-    ACCESSIBILITY_ACTIVE
+    ACCESSIBILITY_ACTIVE,
+    DEVICE_ADMIN_ACTIVE,
+    APK_FILE
 }
 
 data class VtCheckRecord(
@@ -29,6 +31,13 @@ data class VtCheckRecord(
     val detailMessage: String
 )
 
+data class DevicePosture(
+    val securityPatch: String,
+    val patchOutdated: Boolean,
+    val adbEnabled: Boolean,
+    val virtualDisplays: List<String>
+)
+
 data class AppFinding(
     val appName: String,
     val packageName: String,
@@ -36,6 +45,9 @@ data class AppFinding(
     val isSideloaded: Boolean,
     val isWhitelisted: Boolean,
     val hasActiveAccessibility: Boolean,
+    val hasActiveDeviceAdmin: Boolean = false,
+    val declaresDeviceAdmin: Boolean = false,
+    val isStandaloneApk: Boolean = false,
     val riskScore: Int,
     val riskLevel: RiskLevel,
     val badgeType: AppBadgeType,
@@ -45,12 +57,15 @@ data class AppFinding(
 )
 
 data class ScanSummary(
+    val isStandaloneApkScan: Boolean = false,
     val totalUserApps: Int,
     val sideloadedCount: Int,
     val oemSkippedCount: Int,
     val whitelistedCount: Int,
     val activeAccessibilityCount: Int,
+    val activeDeviceAdminCount: Int,
     val vpnActive: Boolean,
+    val posture: DevicePosture,
     val criticalCount: Int,
     val highCount: Int,
     val overallVerdict: RiskLevel,

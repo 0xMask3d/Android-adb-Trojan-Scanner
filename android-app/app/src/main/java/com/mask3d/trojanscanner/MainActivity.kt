@@ -1,5 +1,6 @@
 package com.mask3d.trojanscanner
 
+import android.annotation.SuppressLint
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -14,13 +15,17 @@ import android.text.Spanned
 import android.text.style.ForegroundColorSpan
 import android.view.Gravity
 import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.View
+import android.view.WindowManager
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
@@ -32,6 +37,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
 
 class MainActivity : AppCompatActivity() {
 
@@ -39,6 +45,8 @@ class MainActivity : AppCompatActivity() {
         private const val PREFS_NAME = "trojan_scanner_prefs"
         private const val KEY_VT_API = "vt_api_key"
         private const val VT_API_URL = "https://www.virustotal.com/gui/my-apikey"
+        private const val GITHUB_RELEASES_URL =
+            "https://github.com/0xMask3d/Android-adb-Trojan-Scanner/releases/latest"
     }
 
     private enum class ResultTab {
@@ -51,28 +59,44 @@ class MainActivity : AppCompatActivity() {
     private lateinit var rootScroll: ScrollView
     private lateinit var rootContent: LinearLayout
 
+    private lateinit var tvVersionBadge: TextView
+    private lateinit var layoutUpdateBanner: LinearLayout
+    private lateinit var tvUpdateBannerText: TextView
+
     private lateinit var cardSetup: View
     private lateinit var layoutVtBox: View
     private lateinit var cardTerminal: View
     private lateinit var layoutResults: View
 
+    private lateinit var btnScanApk: MaterialButton
+    private lateinit var btnOfflineScan: MaterialButton
+    private lateinit var btnVirusTotalScan: MaterialButton
+
     private lateinit var etVtKey: EditText
     private lateinit var tvSavedKeyHint: TextView
-    private lateinit var btnNoOffline: MaterialButton
-    private lateinit var btnYesVt: MaterialButton
     private lateinit var btnGetKeyHome: MaterialButton
     private lateinit var btnPasteKey: MaterialButton
     private lateinit var btnStartVtScan: MaterialButton
 
+    private lateinit var tvSecurityPosture: TextView
+    private lateinit var btnSafeModeHome: MaterialButton
+    private lateinit var btnCheckUpdates: MaterialButton
+
     private lateinit var progressScan: ProgressBar
     private lateinit var tvScanPhase: TextView
+    private lateinit var btnSkipVtWait: MaterialButton
     private lateinit var scrollTerminal: ScrollView
     private lateinit var tvTerminal: TextView
 
     private lateinit var cardVerdict: View
     private lateinit var tvVerdictTitle: TextView
     private lateinit var tvVerdictSubtitle: TextView
+    private lateinit var cardVtSummary: LinearLayout
+    private lateinit var tvVtSummaryTitle: TextView
+    private lateinit var tvVtSummaryBody: TextView
 
+    private lateinit var layoutStatRow: LinearLayout
+    private lateinit var tvStatHint: TextView
     private lateinit var boxStatApps: LinearLayout
     private lateinit var boxStatSideload: LinearLayout
     private lateinit var boxStatAcc: LinearLayout
@@ -87,12 +111,25 @@ class MainActivity : AppCompatActivity() {
     private lateinit var containerFindings: LinearLayout
     private lateinit var btnToggleLog: MaterialButton
     private lateinit var btnCopyReport: MaterialButton
+    private lateinit var btnShareReport: MaterialButton
+    private lateinit var btnSafeModeResults: MaterialButton
     private lateinit var btnScanAgain: MaterialButton
 
     private val terminalBuilder = SpannableStringBuilder()
     private val plainLogLines = mutableListOf<String>()
+    private val skipVtFlag = AtomicBoolean(false)
     private var lastSummary: ScanSummary? = null
     private var activeTab: ResultTab = ResultTab.THREATS
+    private var latestReleaseUrl: String = GITHUB_RELEASES_URL
+    private var userScrolledLogUp: Boolean = false
+
+    private val apkFilePicker = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            startStandaloneApkScan(uri)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -100,6 +137,8 @@ class MainActivity : AppCompatActivity() {
 
         setupEdgeToEdgeInsets()
         bindViews()
+        setupTerminalNestedScrolling()
+        loadVersionAndPosture()
         loadSavedApiKey()
         setupClickListeners()
         showSetupScreen()
@@ -131,28 +170,44 @@ class MainActivity : AppCompatActivity() {
         rootScroll = findViewById(R.id.rootScroll)
         rootContent = findViewById(R.id.rootContent)
 
+        tvVersionBadge = findViewById(R.id.tvVersionBadge)
+        layoutUpdateBanner = findViewById(R.id.layoutUpdateBanner)
+        tvUpdateBannerText = findViewById(R.id.tvUpdateBannerText)
+
         cardSetup = findViewById(R.id.cardSetup)
         layoutVtBox = findViewById(R.id.layoutVtBox)
         cardTerminal = findViewById(R.id.cardTerminal)
         layoutResults = findViewById(R.id.layoutResults)
 
+        btnScanApk = findViewById(R.id.btnScanApk)
+        btnOfflineScan = findViewById(R.id.btnOfflineScan)
+        btnVirusTotalScan = findViewById(R.id.btnVirusTotalScan)
+
         etVtKey = findViewById(R.id.etVtKey)
         tvSavedKeyHint = findViewById(R.id.tvSavedKeyHint)
-        btnNoOffline = findViewById(R.id.btnNoOffline)
-        btnYesVt = findViewById(R.id.btnYesVt)
         btnGetKeyHome = findViewById(R.id.btnGetKeyHome)
         btnPasteKey = findViewById(R.id.btnPasteKey)
         btnStartVtScan = findViewById(R.id.btnStartVtScan)
 
+        tvSecurityPosture = findViewById(R.id.tvSecurityPosture)
+        btnSafeModeHome = findViewById(R.id.btnSafeModeHome)
+        btnCheckUpdates = findViewById(R.id.btnCheckUpdates)
+
         progressScan = findViewById(R.id.progressScan)
         tvScanPhase = findViewById(R.id.tvScanPhase)
+        btnSkipVtWait = findViewById(R.id.btnSkipVtWait)
         scrollTerminal = findViewById(R.id.scrollTerminal)
         tvTerminal = findViewById(R.id.tvTerminal)
 
         cardVerdict = findViewById(R.id.cardVerdict)
         tvVerdictTitle = findViewById(R.id.tvVerdictTitle)
         tvVerdictSubtitle = findViewById(R.id.tvVerdictSubtitle)
+        cardVtSummary = findViewById(R.id.cardVtSummary)
+        tvVtSummaryTitle = findViewById(R.id.tvVtSummaryTitle)
+        tvVtSummaryBody = findViewById(R.id.tvVtSummaryBody)
 
+        layoutStatRow = findViewById(R.id.layoutStatRow)
+        tvStatHint = findViewById(R.id.tvStatHint)
         boxStatApps = findViewById(R.id.boxStatApps)
         boxStatSideload = findViewById(R.id.boxStatSideload)
         boxStatAcc = findViewById(R.id.boxStatAcc)
@@ -167,7 +222,61 @@ class MainActivity : AppCompatActivity() {
         containerFindings = findViewById(R.id.containerFindings)
         btnToggleLog = findViewById(R.id.btnToggleLog)
         btnCopyReport = findViewById(R.id.btnCopyReport)
+        btnShareReport = findViewById(R.id.btnShareReport)
+        btnSafeModeResults = findViewById(R.id.btnSafeModeResults)
         btnScanAgain = findViewById(R.id.btnScanAgain)
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun setupTerminalNestedScrolling() {
+        scrollTerminal.setOnTouchListener { v, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
+                    v.parent?.requestDisallowInterceptTouchEvent(true)
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    v.parent?.requestDisallowInterceptTouchEvent(false)
+                }
+            }
+            false
+        }
+
+        scrollTerminal.setOnScrollChangeListener { _, _, scrollY, _, _ ->
+            val child = scrollTerminal.getChildAt(0) ?: return@setOnScrollChangeListener
+            val distanceFromBottom = (child.bottom - (scrollTerminal.height + scrollY))
+            userScrolledLogUp = distanceFromBottom > 60
+        }
+    }
+
+    private fun getInstalledVersionName(): String {
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                packageManager.getPackageInfo(
+                    packageName,
+                    android.content.pm.PackageManager.PackageInfoFlags.of(0L)
+                ).versionName ?: "1.4.0"
+            } else {
+                @Suppress("DEPRECATION")
+                packageManager.getPackageInfo(packageName, 0).versionName ?: "1.4.0"
+            }
+        } catch (_: Exception) {
+            "1.4.0"
+        }
+    }
+
+    private fun loadVersionAndPosture() {
+        val ver = getInstalledVersionName()
+        tvVersionBadge.text = "v$ver (Installed)"
+
+        val posture = ScannerEngine(this).collectDevicePosture()
+        val adbText = if (posture.adbEnabled) "On" else "Off"
+        val dispText = if (posture.virtualDisplays.isEmpty()) {
+            "None"
+        } else {
+            "${posture.virtualDisplays.size} Active"
+        }
+        tvSecurityPosture.text =
+            "Patch: ${posture.securityPatch} • USB Debug: $adbText • Virtual Displays: $dispText"
     }
 
     private fun loadSavedApiKey() {
@@ -176,27 +285,40 @@ class MainActivity : AppCompatActivity() {
         if (saved.isNotBlank()) {
             etVtKey.setText(saved)
             tvSavedKeyHint.visibility = View.VISIBLE
-            tvSavedKeyHint.text = "Saved VirusTotal API key loaded. Just tap Save & Scan!"
+            tvSavedKeyHint.text = "Saved VirusTotal API key loaded. Tap Save & Scan to run."
         } else {
             tvSavedKeyHint.visibility = View.GONE
         }
     }
 
     private fun setupClickListeners() {
-        btnNoOffline.setOnClickListener {
-            startScan(vtApiKey = null)
+        layoutUpdateBanner.setOnClickListener {
+            openUrlInBrowser(latestReleaseUrl)
         }
 
-        btnYesVt.setOnClickListener {
+        btnScanApk.setOnClickListener {
+            try {
+                apkFilePicker.launch(
+                    arrayOf("application/vnd.android.package-archive", "application/octet-stream", "*/*")
+                )
+            } catch (_: Exception) {
+                Toast.makeText(this, "Could not open file picker.", Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        btnOfflineScan.setOnClickListener {
+            startDeviceScan(vtApiKey = null)
+        }
+
+        btnVirusTotalScan.setOnClickListener {
             layoutVtBox.visibility = if (layoutVtBox.visibility == View.VISIBLE) View.GONE else View.VISIBLE
-            val current = etVtKey.text.toString().trim()
-            if (current.isNotEmpty()) {
+            if (layoutVtBox.visibility == View.VISIBLE && etVtKey.text.toString().trim().isNotEmpty()) {
                 tvSavedKeyHint.visibility = View.VISIBLE
             }
         }
 
         btnGetKeyHome.setOnClickListener {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(VT_API_URL)))
+            openUrlInBrowser(VT_API_URL)
         }
 
         btnPasteKey.setOnClickListener {
@@ -213,14 +335,39 @@ class MainActivity : AppCompatActivity() {
         btnStartVtScan.setOnClickListener {
             val key = etVtKey.text.toString().trim()
             if (key.length < 20) {
-                Toast.makeText(this, "Paste a valid VirusTotal API key, or tap NO for offline scan", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, "Paste a valid VirusTotal API key first.", Toast.LENGTH_LONG).show()
                 return@setOnClickListener
             }
             getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 .edit()
                 .putString(KEY_VT_API, key)
                 .apply()
-            startScan(vtApiKey = key)
+            startDeviceScan(vtApiKey = key)
+        }
+
+        btnSafeModeHome.setOnClickListener {
+            showSafeModeGuideDialog()
+        }
+
+        btnSafeModeResults.setOnClickListener {
+            showSafeModeGuideDialog()
+        }
+
+        btnCheckUpdates.setOnClickListener {
+            runOnDemandUpdateCheck()
+        }
+
+        btnSkipVtWait.setOnClickListener {
+            skipVtFlag.set(true)
+            btnSkipVtWait.isEnabled = false
+            btnSkipVtWait.text = "SKIPPING..."
+        }
+
+        cardVtSummary.setOnClickListener {
+            if (cardTerminal.visibility != View.VISIBLE) {
+                cardTerminal.visibility = View.VISIBLE
+                btnToggleLog.text = "HIDE CMD LOG"
+            }
         }
 
         boxStatApps.setOnClickListener {
@@ -256,8 +403,69 @@ class MainActivity : AppCompatActivity() {
             copySummaryToClipboard()
         }
 
+        btnShareReport.setOnClickListener {
+            shareSummaryReport()
+        }
+
         btnScanAgain.setOnClickListener {
             showSetupScreen()
+        }
+    }
+
+    private fun runOnDemandUpdateCheck() {
+        btnCheckUpdates.isEnabled = false
+        btnCheckUpdates.text = "Checking GitHub..."
+        val installedVer = getInstalledVersionName()
+
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                GitHubUpdateChecker.checkLatestRelease(installedVer)
+            }
+            btnCheckUpdates.isEnabled = true
+            btnCheckUpdates.text = "Check for Updates"
+
+            if (result.success && result.updateAvailable) {
+                latestReleaseUrl = result.releaseUrl
+                tvUpdateBannerText.text =
+                    "Update Available: ${result.latestVersion} • Tap to Download from GitHub ↗"
+                layoutUpdateBanner.visibility = View.VISIBLE
+                Toast.makeText(this@MainActivity, "New release ${result.latestVersion} found!", Toast.LENGTH_SHORT).show()
+            } else if (result.success) {
+                layoutUpdateBanner.visibility = View.GONE
+                Toast.makeText(this@MainActivity, result.message, Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(this@MainActivity, "Update check failed: ${result.message}", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun showSafeModeGuideDialog() {
+        val message = """
+If a banking trojan blocks you from tapping Uninstall or closes Settings automatically, restart into Android Safe Mode:
+
+1. Hold the Power button (or Power + Volume Up on newer phones) until the power menu appears.
+2. Press and hold "Power off" or "Restart" on screen until "Reboot to safe mode" pops up, then tap OK.
+3. Wait for your phone to boot with "Safe mode" shown in the bottom corner (all third party trojans are disabled here).
+4. Open Settings > Security > Device Admin Apps and turn OFF any suspicious app.
+5. Open Settings > Apps, find the suspicious app, and tap Uninstall.
+6. Restart your phone normally to exit Safe Mode.
+        """.trimIndent()
+
+        AlertDialog.Builder(this)
+            .setTitle("Safe Mode Trojan Removal Guide")
+            .setMessage(message)
+            .setPositiveButton("GOT IT", null)
+            .setNeutralButton("OPEN DEVICE ADMIN") { _, _ ->
+                openDeviceAdminSettings()
+            }
+            .show()
+    }
+
+    private fun openUrlInBrowser(url: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (_: Exception) {
+            Toast.makeText(this, "No browser found to open link.", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -265,6 +473,22 @@ class MainActivity : AppCompatActivity() {
         val candidates = listOf(
             Intent(Settings.ACTION_APPLICATION_SETTINGS),
             Intent(Settings.ACTION_MANAGE_ALL_APPLICATIONS_SETTINGS),
+            Intent(Settings.ACTION_SETTINGS)
+        )
+        for (intent in candidates) {
+            try {
+                startActivity(intent)
+                return
+            } catch (_: Exception) {
+                // Try next fallback
+            }
+        }
+    }
+
+    private fun openDeviceAdminSettings() {
+        val candidates = listOf(
+            Intent().setClassName("com.android.settings", "com.android.settings.DeviceAdminSettings"),
+            Intent(Settings.ACTION_SECURITY_SETTINGS),
             Intent(Settings.ACTION_SETTINGS)
         )
         for (intent in candidates) {
@@ -289,47 +513,104 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showSetupScreen() {
-        rootContent.gravity = Gravity.CENTER
+        rootContent.gravity = Gravity.TOP
         cardSetup.visibility = View.VISIBLE
         layoutVtBox.visibility = View.GONE
         cardTerminal.visibility = View.GONE
         layoutResults.visibility = View.GONE
+        loadVersionAndPosture()
         loadSavedApiKey()
         rootScroll.post { rootScroll.scrollTo(0, 0) }
     }
 
-    private fun startScan(vtApiKey: String?) {
+    private fun prepareTerminalForScan() {
         terminalBuilder.clear()
         plainLogLines.clear()
+        userScrolledLogUp = false
+        skipVtFlag.set(false)
         tvTerminal.text = ""
         progressScan.progress = 0
         tvScanPhase.text = "Initializing scanner..."
+        btnSkipVtWait.visibility = View.GONE
+        btnSkipVtWait.isEnabled = true
+        btnSkipVtWait.text = "SKIP VT WAIT & SHOW RESULTS"
 
-        rootContent.gravity = Gravity.CENTER
+        rootContent.gravity = Gravity.TOP
         cardSetup.visibility = View.GONE
         layoutResults.visibility = View.GONE
         cardTerminal.visibility = View.VISIBLE
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
+    private fun startDeviceScan(vtApiKey: String?) {
+        prepareTerminalForScan()
 
         lifecycleScope.launch {
-            val engine = ScannerEngine(this@MainActivity)
-            val summary = withContext(Dispatchers.IO) {
-                engine.runFullScan(
-                    vtApiKey = vtApiKey,
-                    onLog = { line, colorHex ->
-                        withContext(Dispatchers.Main) {
-                            appendTerminalLine(line, colorHex)
+            try {
+                val engine = ScannerEngine(this@MainActivity)
+                val summary = withContext(Dispatchers.IO) {
+                    engine.runFullScan(
+                        vtApiKey = vtApiKey,
+                        skipVtFlag = skipVtFlag,
+                        onLog = { line, colorHex ->
+                            withContext(Dispatchers.Main) {
+                                appendTerminalLine(line, colorHex)
+                            }
+                        },
+                        onProgress = { pct, phase ->
+                            withContext(Dispatchers.Main) {
+                                progressScan.progress = pct
+                                tvScanPhase.text = phase
+                            }
+                        },
+                        onVtWaitVisible = { visible ->
+                            withContext(Dispatchers.Main) {
+                                btnSkipVtWait.visibility = if (visible) View.VISIBLE else View.GONE
+                            }
                         }
-                    },
-                    onProgress = { pct, phase ->
-                        withContext(Dispatchers.Main) {
-                            progressScan.progress = pct
-                            tvScanPhase.text = phase
-                        }
-                    }
-                )
+                    )
+                }
+                lastSummary = summary
+                renderResults(summary)
+            } finally {
+                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                btnSkipVtWait.visibility = View.GONE
             }
-            lastSummary = summary
-            renderResults(summary)
+        }
+    }
+
+    private fun startStandaloneApkScan(apkUri: Uri) {
+        prepareTerminalForScan()
+        val savedKey = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_VT_API, "")
+            .orEmpty()
+            .takeIf { it.length >= 20 }
+
+        lifecycleScope.launch {
+            try {
+                val engine = ScannerEngine(this@MainActivity)
+                val summary = withContext(Dispatchers.IO) {
+                    engine.scanStandaloneApk(
+                        apkUri = apkUri,
+                        vtApiKey = savedKey,
+                        onLog = { line, colorHex ->
+                            withContext(Dispatchers.Main) {
+                                appendTerminalLine(line, colorHex)
+                            }
+                        },
+                        onProgress = { pct, phase ->
+                            withContext(Dispatchers.Main) {
+                                progressScan.progress = pct
+                                tvScanPhase.text = phase
+                            }
+                        }
+                    )
+                }
+                lastSummary = summary
+                renderResults(summary)
+            } finally {
+                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            }
         }
     }
 
@@ -349,8 +630,10 @@ class MainActivity : AppCompatActivity() {
             Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
         )
         tvTerminal.text = terminalBuilder
-        scrollTerminal.post {
-            scrollTerminal.fullScroll(View.FOCUS_DOWN)
+        if (!userScrolledLogUp) {
+            scrollTerminal.post {
+                scrollTerminal.fullScroll(View.FOCUS_DOWN)
+            }
         }
     }
 
@@ -359,31 +642,65 @@ class MainActivity : AppCompatActivity() {
         btnToggleLog.text = "SHOW CMD LOG"
         layoutResults.visibility = View.VISIBLE
 
-        val vtNote = if (summary.vtModeEnabled) {
-            "\nVirusTotal: ${summary.vtConnectionStatus}"
+        if (summary.isStandaloneApkScan) {
+            layoutStatRow.visibility = View.GONE
+            tvStatHint.visibility = View.GONE
+            when (summary.overallVerdict) {
+                RiskLevel.CRITICAL -> {
+                    cardVerdict.setBackgroundResource(R.drawable.bg_badge_critical)
+                    tvVerdictTitle.text = "HIGH RISK: TROJAN APK DETECTED!"
+                    tvVerdictSubtitle.text =
+                        "Do NOT install this APK file. Strong banking trojan or dropper indicators were found."
+                }
+                RiskLevel.HIGH -> {
+                    cardVerdict.setBackgroundResource(R.drawable.bg_badge_high)
+                    tvVerdictTitle.text = "WARNING: SUSPICIOUS APK FILE"
+                    tvVerdictSubtitle.text =
+                        "Suspicious permissions or payload traits found. Only install if you fully trust the source."
+                }
+                RiskLevel.SAFE -> {
+                    cardVerdict.setBackgroundResource(R.drawable.bg_badge_safe)
+                    tvVerdictTitle.text = "APK LOOKS SAFE"
+                    tvVerdictSubtitle.text =
+                        "No banking trojan markers, malformed manifests, or hidden dropper payloads detected in this APK."
+                }
+            }
         } else {
-            ""
+            layoutStatRow.visibility = View.VISIBLE
+            tvStatHint.visibility = View.VISIBLE
+            when (summary.overallVerdict) {
+                RiskLevel.CRITICAL -> {
+                    cardVerdict.setBackgroundResource(R.drawable.bg_badge_critical)
+                    tvVerdictTitle.text = "HIGH RISK: TROJAN DETECTED!"
+                    tvVerdictSubtitle.text =
+                        "Strong banking trojan or dropper signs found (${summary.criticalCount} critical). Inspect and uninstall flagged apps below."
+                }
+                RiskLevel.HIGH -> {
+                    cardVerdict.setBackgroundResource(R.drawable.bg_badge_high)
+                    tvVerdictTitle.text = "WARNING: SUSPICIOUS APP FOUND"
+                    tvVerdictSubtitle.text =
+                        "Suspicious permissions or dropper traits detected. Check the flagged apps below and uninstall any you do not recognize."
+                }
+                RiskLevel.SAFE -> {
+                    cardVerdict.setBackgroundResource(R.drawable.bg_badge_safe)
+                    tvVerdictTitle.text = "PHONE LOOKS SAFE"
+                    tvVerdictSubtitle.text =
+                        "No banking trojans, active Accessibility spyware hooks, or hidden dropper payloads found across ${summary.totalUserApps} user apps."
+                }
+            }
         }
 
-        when (summary.overallVerdict) {
-            RiskLevel.CRITICAL -> {
-                cardVerdict.setBackgroundResource(R.drawable.bg_badge_critical)
-                tvVerdictTitle.text = "HIGH RISK: TROJAN DETECTED!"
-                tvVerdictSubtitle.text =
-                    "Strong banking trojan or dropper signs found (${summary.criticalCount} critical). Tap UNINSTALL on any flagged app below.$vtNote"
-            }
-            RiskLevel.HIGH -> {
-                cardVerdict.setBackgroundResource(R.drawable.bg_badge_high)
-                tvVerdictTitle.text = "WARNING: SUSPICIOUS APP FOUND"
-                tvVerdictSubtitle.text =
-                    "Suspicious permissions or dropper traits detected. Check the flagged apps below and uninstall any you do not recognize.$vtNote"
-            }
-            RiskLevel.SAFE -> {
-                cardVerdict.setBackgroundResource(R.drawable.bg_badge_safe)
-                tvVerdictTitle.text = "PHONE LOOKS SAFE"
-                tvVerdictSubtitle.text =
-                    "No banking trojans, active Accessibility spyware hooks, or hidden dropper payloads were found across ${summary.totalUserApps} user apps.$vtNote"
-            }
+        // Compact VirusTotal Summary Card
+        if (summary.vtModeEnabled) {
+            cardVtSummary.visibility = View.VISIBLE
+            val cleanCnt = summary.vtRecords.count { it.httpCode == 200 && it.malicious == 0 }
+            val flaggedCnt = summary.vtRecords.count { it.httpCode == 200 && it.malicious > 0 }
+            val notDbCnt = summary.vtRecords.count { it.httpCode == 404 }
+            tvVtSummaryTitle.text = "VirusTotal API v3 • ${summary.vtCheckedCount} Checked"
+            tvVtSummaryBody.text =
+                "${summary.vtConnectionStatus}\nClean: $cleanCnt • Flagged: $flaggedCnt • Not in DB: $notDbCnt (tap to view CMD log)"
+        } else {
+            cardVtSummary.visibility = View.GONE
         }
 
         tvStatApps.text = summary.totalUserApps.toString()
@@ -409,26 +726,30 @@ class MainActivity : AppCompatActivity() {
             if (tab == ResultTab.THREATS) R.drawable.bg_card_selected else R.drawable.bg_card
         )
 
-        val itemsToDisplay: List<AppFinding> = when (tab) {
-            ResultTab.SIDELOAD -> {
-                tvFindingsHeader.text = "Sideloaded Apps (${summary.sideloadedApps.size})"
-                summary.sideloadedApps
-            }
-            ResultTab.ACCESSIBILITY -> {
-                tvFindingsHeader.text = "Active Accessibility Apps (${summary.accessibilityApps.size})"
-                summary.accessibilityApps
-            }
-            ResultTab.THREATS -> {
-                if (summary.findings.isEmpty()) {
-                    tvFindingsHeader.text = "0 threats found. Tap any box above to inspect apps."
-                } else {
-                    tvFindingsHeader.text = "Detected Threats (${summary.findings.size})"
+        val itemsToDisplay: List<AppFinding> = if (summary.isStandaloneApkScan) {
+            tvFindingsHeader.text = "APK Forensic Details"
+            summary.findings
+        } else {
+            when (tab) {
+                ResultTab.SIDELOAD -> {
+                    tvFindingsHeader.text = "Sideloaded Apps (${summary.sideloadedApps.size})"
+                    summary.sideloadedApps
                 }
-                summary.findings
+                ResultTab.ACCESSIBILITY -> {
+                    tvFindingsHeader.text = "Active Accessibility Apps (${summary.accessibilityApps.size})"
+                    summary.accessibilityApps
+                }
+                ResultTab.THREATS -> {
+                    if (summary.findings.isEmpty()) {
+                        tvFindingsHeader.text = "0 threats found. Tap any box above to inspect apps."
+                    } else {
+                        tvFindingsHeader.text = "Detected Threats (${summary.findings.size})"
+                    }
+                    summary.findings
+                }
             }
         }
 
-        rootContent.gravity = if (itemsToDisplay.isEmpty()) Gravity.CENTER else Gravity.TOP
         containerFindings.removeAllViews()
 
         if (itemsToDisplay.isEmpty()) {
@@ -457,6 +778,9 @@ class MainActivity : AppCompatActivity() {
         val tvVt = card.findViewById<TextView>(R.id.tvVtResult)
         val btnUninstall = card.findViewById<MaterialButton>(R.id.btnUninstall)
         val btnAccessibility = card.findViewById<MaterialButton>(R.id.btnAccessibility)
+        val btnDeviceAdmin = card.findViewById<MaterialButton>(R.id.btnDeviceAdmin)
+        val btnViewVt = card.findViewById<MaterialButton>(R.id.btnViewVt)
+        val btnCopyHash = card.findViewById<MaterialButton>(R.id.btnCopyHash)
 
         tvName.text = finding.appName
         tvPkg.text = finding.packageName
@@ -483,6 +807,14 @@ class MainActivity : AppCompatActivity() {
                 tvBadge.text = "ACCESS. ON"
                 tvBadge.setBackgroundResource(R.drawable.bg_badge_high)
             }
+            AppBadgeType.DEVICE_ADMIN_ACTIVE -> {
+                tvBadge.text = "ADMIN ON"
+                tvBadge.setBackgroundResource(R.drawable.bg_badge_high)
+            }
+            AppBadgeType.APK_FILE -> {
+                tvBadge.text = "APK SAFE"
+                tvBadge.setBackgroundResource(R.drawable.bg_badge_safe)
+            }
         }
 
         tvReasons.text = finding.reasons.joinToString("\n") { "• $it" }
@@ -500,8 +832,13 @@ class MainActivity : AppCompatActivity() {
             tvVt.visibility = View.GONE
         }
 
-        btnUninstall.setOnClickListener {
-            openAppInfoPage(finding.packageName)
+        if (finding.isStandaloneApk) {
+            btnUninstall.visibility = View.GONE
+        } else {
+            btnUninstall.visibility = View.VISIBLE
+            btnUninstall.setOnClickListener {
+                openAppInfoPage(finding.packageName)
+            }
         }
 
         if (finding.hasActiveAccessibility) {
@@ -512,16 +849,45 @@ class MainActivity : AppCompatActivity() {
         } else {
             btnAccessibility.visibility = View.GONE
         }
+
+        if (finding.hasActiveDeviceAdmin || (finding.declaresDeviceAdmin && finding.riskLevel != RiskLevel.SAFE)) {
+            btnDeviceAdmin.visibility = View.VISIBLE
+            btnDeviceAdmin.setOnClickListener {
+                openDeviceAdminSettings()
+            }
+        } else {
+            btnDeviceAdmin.visibility = View.GONE
+        }
+
+        if (finding.sha256.isNotBlank()) {
+            btnViewVt.visibility = View.VISIBLE
+            btnCopyHash.visibility = View.VISIBLE
+            btnViewVt.setOnClickListener {
+                openUrlInBrowser("https://www.virustotal.com/gui/file/${finding.sha256}")
+            }
+            btnCopyHash.setOnClickListener {
+                val cb = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                cb?.setPrimaryClip(ClipData.newPlainText("APK SHA256", finding.sha256))
+                Toast.makeText(this, "SHA256 copied!", Toast.LENGTH_SHORT).show()
+            }
+        } else {
+            btnViewVt.visibility = View.GONE
+            btnCopyHash.visibility = View.GONE
+        }
     }
 
-    private fun copySummaryToClipboard() {
-        val summary = lastSummary ?: return
-        val report = buildString {
-            appendLine("=== Android Trojan Scanner v1.3.2 Full Report ===")
+    private fun buildFullReportText(summary: ScanSummary): String {
+        val ver = getInstalledVersionName()
+        return buildString {
+            appendLine("=== Android Trojan Scanner v$ver Full Report ===")
             appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL} (Android ${Build.VERSION.RELEASE})")
+            appendLine("Security Patch: ${summary.posture.securityPatch} | USB Debugging: ${if (summary.posture.adbEnabled) "ON" else "OFF"}")
+            appendLine("Virtual Displays / Mirroring: ${if (summary.posture.virtualDisplays.isEmpty()) "NONE" else summary.posture.virtualDisplays.joinToString(", ")}")
             appendLine("Verdict: ${summary.overallVerdict.name} | Duration: ${String.format(Locale.US, "%.1f", summary.scanDurationSec)}s")
-            appendLine("User Apps: ${summary.totalUserApps} | OEM Preloads Skipped: ${summary.oemSkippedCount} | Sideloaded: ${summary.sideloadedCount} | Threats: ${summary.findings.size}")
-            appendLine("Active Accessibility: ${summary.activeAccessibilityCount} | VPN Active: ${if (summary.vpnActive) "YES" else "NO"}")
+            if (!summary.isStandaloneApkScan) {
+                appendLine("User Apps: ${summary.totalUserApps} | OEM Preloads Skipped: ${summary.oemSkippedCount} | Sideloaded: ${summary.sideloadedCount} | Threats: ${summary.findings.size}")
+                appendLine("Active Accessibility: ${summary.activeAccessibilityCount} | Active User Admins: ${summary.activeDeviceAdminCount} | VPN Active: ${if (summary.vpnActive) "YES" else "NO"}")
+            }
             appendLine("VirusTotal API: ${summary.vtConnectionStatus}")
             appendLine()
 
@@ -550,36 +916,55 @@ class MainActivity : AppCompatActivity() {
                 for (f in summary.findings) {
                     appendLine("[${f.riskLevel.name}] ${f.appName} (${f.packageName}) | Score: ${f.riskScore}")
                     appendLine("  Source: ${f.installerLabel}")
+                    if (f.sha256.isNotBlank()) appendLine("  SHA256: ${f.sha256}")
                     f.reasons.forEach { appendLine("  * $it") }
                     if (!f.vtSummary.isNullOrBlank()) appendLine("  * VirusTotal: ${f.vtSummary}")
                 }
             }
             appendLine()
 
-            appendLine("=== Sideloaded Apps Inspected (${summary.sideloadedApps.size}) ===")
-            if (summary.sideloadedApps.isEmpty()) {
-                appendLine("None.")
-            } else {
-                for (s in summary.sideloadedApps) {
-                    val vtPart = if (!s.vtSummary.isNullOrBlank()) " | VT: ${s.vtSummary}" else ""
-                    appendLine("* ${s.appName} (${s.packageName}) | ${s.installerLabel} | ${s.badgeType.name}$vtPart")
+            if (!summary.isStandaloneApkScan) {
+                appendLine("=== Sideloaded Apps Inspected (${summary.sideloadedApps.size}) ===")
+                if (summary.sideloadedApps.isEmpty()) {
+                    appendLine("None.")
+                } else {
+                    for (s in summary.sideloadedApps) {
+                        val vtPart = if (!s.vtSummary.isNullOrBlank()) " | VT: ${s.vtSummary}" else ""
+                        appendLine("* ${s.appName} (${s.packageName}) | ${s.installerLabel} | ${s.badgeType.name}$vtPart")
+                    }
                 }
-            }
-            appendLine()
+                appendLine()
 
-            appendLine("=== All User Apps Audited (${summary.scannedUserAppNames.size}) ===")
-            for (u in summary.scannedUserAppNames) {
-                appendLine("* $u")
+                appendLine("=== All User Apps Audited (${summary.scannedUserAppNames.size}) ===")
+                for (u in summary.scannedUserAppNames) {
+                    appendLine("* $u")
+                }
+                appendLine()
             }
-            appendLine()
 
             appendLine("=== Live Forensic Console Log ===")
             for (line in plainLogLines) {
                 appendLine(line)
             }
         }
+    }
+
+    private fun copySummaryToClipboard() {
+        val summary = lastSummary ?: return
+        val report = buildFullReportText(summary)
         val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         clipboard?.setPrimaryClip(ClipData.newPlainText("Trojan Scan Report", report))
-        Toast.makeText(this, "Full scan log copied to clipboard!", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "Full scan report copied to clipboard!", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun shareSummaryReport() {
+        val summary = lastSummary ?: return
+        val report = buildFullReportText(summary)
+        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, "Android Trojan Scanner Report")
+            putExtra(Intent.EXTRA_TEXT, report)
+        }
+        startActivity(Intent.createChooser(shareIntent, "Share Scan Report"))
     }
 }

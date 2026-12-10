@@ -111,12 +111,14 @@ jobs:
             Automatically compiled and signed with the permanent release keystore via GitHub Actions.
 
             **What's New in ${{ steps.meta.outputs.tag }}:**
-            - Permanently signed release build ready for direct in-place updates
-            - Added MIT License, Privacy Policy, and F-Droid Fastlane metadata
-            - Reproducible build configuration (`dependenciesInfo` disabled)
-            - Interactive 4-box dashboard for Apps, Sideload, Accessibility, and Threats
+            - Added **SCAN APK** mode to audit downloaded APK files in memory with zero storage permissions
+            - Redesigned Home Screen with 3 equal flat buttons (`SCAN APK`, `OFFLINE SCAN`, `VIRUSTOTAL SCAN`), live device posture bar, and offline Safe Mode guide
+            - Fixed scrollable live CMD forensic log during active scans and on the results screen
+            - Added VirusTotal batch of 4 scanning with automatic 60s cooldown, wake lock, skip wait button, and smart Morphe/ReVanced filtering
+            - Added hidden launcherless app detection, active Device Admin & Notification Listener OTP checks, Screen Mirroring monitor, Call/USSD hijack, NFC relay, Fake VPN, dynamic DEX loading, and expanded Indian scam lure rules
+            - Added View on VirusTotal, Copy SHA256, Share Report, and on demand GitHub update check
 
-            Download **`Android-Trojan-Scanner-${{ steps.meta.outputs.tag }}.apk`** below to install on Android 7.0+.
+            Download **`Android-Trojan-Scanner-${{ steps.meta.outputs.tag }}.apk`** below to install or update directly on Android 7.0+.
           files: |
             dist/Android-Trojan-Scanner-${{ steps.meta.outputs.tag }}.apk
             dist/Android-Trojan-Scanner-${{ steps.meta.outputs.tag }}.apk.sha256

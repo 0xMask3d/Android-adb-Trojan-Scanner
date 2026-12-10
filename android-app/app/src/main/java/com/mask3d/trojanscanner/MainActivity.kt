@@ -27,6 +27,7 @@ import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -36,7 +37,10 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.button.MaterialButton
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
@@ -127,6 +131,10 @@ class MainActivity : AppCompatActivity() {
     private var userScrolledLogUp: Boolean = false
     private var lastPosture: DevicePosture? = null
     private var displayListenerRegistered: Boolean = false
+    private var activeScanJob: Job? = null
+    private var isScanning: Boolean = false
+    private var scanSessionId: Int = 0
+    private var cancelScanDialog: AlertDialog? = null
 
     private val displayListener = object : DisplayManager.DisplayListener {
         override fun onDisplayAdded(displayId: Int) {
@@ -158,7 +166,16 @@ class MainActivity : AppCompatActivity() {
         loadVersionAndPosture()
         loadSavedApiKey()
         setupClickListeners()
+        setupBackNavigation()
         showSetupScreen()
+    }
+
+    override fun onDestroy() {
+        cancelScanDialog?.dismiss()
+        cancelScanDialog = null
+        activeScanJob?.cancel()
+        activeScanJob = null
+        super.onDestroy()
     }
 
     override fun onResume() {
@@ -606,7 +623,60 @@ If a banking trojan blocks you from tapping Uninstall or closes Settings automat
         }
     }
 
+    private fun setupBackNavigation() {
+        onBackPressedDispatcher.addCallback(
+            this,
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    when {
+                        isScanning -> showCancelScanDialog()
+                        layoutResults.visibility == View.VISIBLE -> showSetupScreen()
+                        cardTerminal.visibility == View.VISIBLE -> showSetupScreen()
+                        layoutVtBox.visibility == View.VISIBLE -> {
+                            layoutVtBox.visibility = View.GONE
+                        }
+                        else -> finish()
+                    }
+                }
+            }
+        )
+    }
+
+    private fun showCancelScanDialog() {
+        if (cancelScanDialog?.isShowing == true) return
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Cancel Scan?")
+            .setMessage("A scan is currently in progress. Do you want to cancel the scan and return to the home screen, or continue scanning?")
+            .setPositiveButton("CANCEL SCAN") { _, _ ->
+                cancelActiveScanAndGoHome()
+            }
+            .setNegativeButton("CONTINUE SCANNING", null)
+            .create()
+        dialog.setOnDismissListener {
+            if (cancelScanDialog === dialog) {
+                cancelScanDialog = null
+            }
+        }
+        cancelScanDialog = dialog
+        dialog.show()
+    }
+
+    private fun cancelActiveScanAndGoHome() {
+        scanSessionId++
+        isScanning = false
+        skipVtFlag.set(true)
+        activeScanJob?.cancel()
+        activeScanJob = null
+        cancelScanDialog?.dismiss()
+        cancelScanDialog = null
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        btnSkipVtWait.visibility = View.GONE
+        showSetupScreen()
+    }
+
     private fun showSetupScreen() {
+        cancelScanDialog?.dismiss()
+        cancelScanDialog = null
         rootContent.gravity = Gravity.TOP
         cardSetup.visibility = View.VISIBLE
         layoutVtBox.visibility = View.GONE
@@ -617,7 +687,14 @@ If a banking trojan blocks you from tapping Uninstall or closes Settings automat
         rootScroll.post { rootScroll.scrollTo(0, 0) }
     }
 
-    private fun prepareTerminalForScan() {
+    private fun prepareTerminalForScan(): Int {
+        activeScanJob?.cancel()
+        activeScanJob = null
+        cancelScanDialog?.dismiss()
+        cancelScanDialog = null
+        val mySession = ++scanSessionId
+        isScanning = true
+
         terminalBuilder.clear()
         plainLogLines.clear()
         userScrolledLogUp = false
@@ -634,12 +711,13 @@ If a banking trojan blocks you from tapping Uninstall or closes Settings automat
         layoutResults.visibility = View.GONE
         cardTerminal.visibility = View.VISIBLE
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        return mySession
     }
 
     private fun startDeviceScan(vtApiKey: String?) {
-        prepareTerminalForScan()
+        val mySession = prepareTerminalForScan()
 
-        lifecycleScope.launch {
+        activeScanJob = lifecycleScope.launch {
             try {
                 val engine = ScannerEngine(this@MainActivity)
                 val summary = withContext(Dispatchers.IO) {
@@ -648,39 +726,58 @@ If a banking trojan blocks you from tapping Uninstall or closes Settings automat
                         skipVtFlag = skipVtFlag,
                         onLog = { line, colorHex ->
                             withContext(Dispatchers.Main) {
-                                appendTerminalLine(line, colorHex)
+                                if (scanSessionId == mySession && isScanning) {
+                                    appendTerminalLine(line, colorHex)
+                                }
                             }
                         },
                         onProgress = { pct, phase ->
                             withContext(Dispatchers.Main) {
-                                progressScan.progress = pct
-                                tvScanPhase.text = phase
+                                if (scanSessionId == mySession && isScanning) {
+                                    progressScan.progress = pct
+                                    tvScanPhase.text = phase
+                                }
                             }
                         },
                         onVtWaitVisible = { visible ->
                             withContext(Dispatchers.Main) {
-                                btnSkipVtWait.visibility = if (visible) View.VISIBLE else View.GONE
+                                if (scanSessionId == mySession && isScanning) {
+                                    btnSkipVtWait.visibility = if (visible) View.VISIBLE else View.GONE
+                                }
                             }
                         }
                     )
                 }
-                lastSummary = summary
-                renderResults(summary)
+                if (isActive && scanSessionId == mySession && isScanning) {
+                    isScanning = false
+                    cancelScanDialog?.dismiss()
+                    cancelScanDialog = null
+                    lastSummary = summary
+                    renderResults(summary)
+                }
+            } catch (_: CancellationException) {
+                // Scan cancelled by user via Back button
             } finally {
-                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                btnSkipVtWait.visibility = View.GONE
+                if (scanSessionId == mySession) {
+                    isScanning = false
+                    activeScanJob = null
+                    cancelScanDialog?.dismiss()
+                    cancelScanDialog = null
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    btnSkipVtWait.visibility = View.GONE
+                }
             }
         }
     }
 
     private fun startStandaloneApkScan(apkUri: Uri) {
-        prepareTerminalForScan()
+        val mySession = prepareTerminalForScan()
         val savedKey = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getString(KEY_VT_API, "")
             .orEmpty()
             .takeIf { it.length >= 20 }
 
-        lifecycleScope.launch {
+        activeScanJob = lifecycleScope.launch {
             try {
                 val engine = ScannerEngine(this@MainActivity)
                 val summary = withContext(Dispatchers.IO) {
@@ -689,21 +786,38 @@ If a banking trojan blocks you from tapping Uninstall or closes Settings automat
                         vtApiKey = savedKey,
                         onLog = { line, colorHex ->
                             withContext(Dispatchers.Main) {
-                                appendTerminalLine(line, colorHex)
+                                if (scanSessionId == mySession && isScanning) {
+                                    appendTerminalLine(line, colorHex)
+                                }
                             }
                         },
                         onProgress = { pct, phase ->
                             withContext(Dispatchers.Main) {
-                                progressScan.progress = pct
-                                tvScanPhase.text = phase
+                                if (scanSessionId == mySession && isScanning) {
+                                    progressScan.progress = pct
+                                    tvScanPhase.text = phase
+                                }
                             }
                         }
                     )
                 }
-                lastSummary = summary
-                renderResults(summary)
+                if (isActive && scanSessionId == mySession && isScanning) {
+                    isScanning = false
+                    cancelScanDialog?.dismiss()
+                    cancelScanDialog = null
+                    lastSummary = summary
+                    renderResults(summary)
+                }
+            } catch (_: CancellationException) {
+                // Scan cancelled by user via Back button
             } finally {
-                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                if (scanSessionId == mySession) {
+                    isScanning = false
+                    activeScanJob = null
+                    cancelScanDialog?.dismiss()
+                    cancelScanDialog = null
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                }
             }
         }
     }

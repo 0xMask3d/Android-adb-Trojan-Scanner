@@ -27,37 +27,122 @@ import kotlin.math.ln
 class ScannerEngine(private val context: Context) {
 
     companion object {
-        // Official app stores (not treated as sideloaded)
+        // Read-only / OEM firmware partition path prefixes
+        private val SYSTEM_PARTITION_PREFIXES = listOf(
+            "/system/",
+            "/system_ext/",
+            "/product/",
+            "/vendor/",
+            "/odm/",
+            "/apex/",
+            "/oem/",
+            "/cust/",
+            "/preload/",
+            "/my_"
+        )
+
+        // Official App Stores & OEM System App Updaters (NOT user sideloading!)
         private val TRUSTED_INSTALLERS = setOf(
+            // Google Play & Android system
             "com.android.vending",
-            "com.sec.android.app.samsungapps",
-            "com.amazon.venezia",
+            "com.google.android.feedback",
+            "com.google.android.packageinstaller.managed",
+            // OnePlus / OPPO / Realme (OxygenOS / ColorOS / RealmeUI)
+            "com.oplus.sau",
+            "com.oplus.ota",
+            "com.oplus.romupdate",
             "com.heytap.market",
             "com.oppo.market",
             "com.oneplus.appmarket",
+            "com.nearme.gamecenter",
+            // Xiaomi / Redmi / POCO (MIUI / HyperOS)
             "com.xiaomi.mipicks",
             "com.xiaomi.discover",
+            "com.xiaomi.market",
+            "com.miui.global.packageinstaller.system",
+            "com.miui.rom",
+            // Samsung (OneUI)
+            "com.sec.android.app.samsungapps",
+            "com.sec.android.preloadinstaller",
+            "com.samsung.android.app.omcagent",
+            "com.samsung.android.scloud",
+            // Vivo / iQOO (FuntouchOS / OriginOS)
             "com.vivo.appstore",
+            "com.bbk.appstore",
+            "com.iqoo.secure",
+            "com.vivo.easyshare",
+            // Huawei / Honor
             "com.huawei.appmarket",
-            "com.google.android.feedback"
+            "com.hihonor.appmarket",
+            // Motorola / Nothing / Transsion (Infinix, Tecno, Itel) / Amazon
+            "com.motorola.ccc.ota",
+            "com.nothing.updater",
+            "com.transsion.phoenix",
+            "com.transsion.plat.appupdate",
+            "com.amazon.venezia"
+        )
+
+        // Manufacturer -> Official OEM package prefixes (only trusted on matching phone + firmware/null/OEM installer!)
+        private val MANUFACTURER_OEM_PREFIXES: Map<List<String>, List<String>> = mapOf(
+            listOf("oneplus", "oppo", "realme") to listOf(
+                "com.oneplus.", "com.oplus.", "com.oppo.", "com.coloros.",
+                "com.heytap.", "com.realme.", "com.nearme.", "com.finshell.", "net.oneplus."
+            ),
+            listOf("xiaomi", "redmi", "poco") to listOf(
+                "com.miui.", "com.xiaomi.", "com.mi.", "com.redmi.", "com.poco.",
+                "com.milink.", "com.mfashiongallery.", "com.duokan."
+            ),
+            listOf("samsung") to listOf(
+                "com.samsung.", "com.sec.android.", "com.sec.app.", "com.osp.app.signin"
+            ),
+            listOf("vivo", "iqoo") to listOf(
+                "com.vivo.", "com.bbk.", "com.iqoo."
+            ),
+            listOf("google") to listOf(
+                "com.google.android."
+            ),
+            listOf("nothing", "cmf") to listOf(
+                "com.nothing."
+            ),
+            listOf("motorola", "lenovo") to listOf(
+                "com.motorola.", "com.lenovo."
+            ),
+            listOf("huawei", "honor") to listOf(
+                "com.huawei.", "com.hihonor."
+            ),
+            listOf("tecno", "infinix", "itel", "transsion") to listOf(
+                "com.transsion.", "com.tecno.", "com.infinix.", "com.itel.", "com.rlk."
+            ),
+            listOf("asus") to listOf(
+                "com.asus."
+            ),
+            listOf("sony") to listOf(
+                "com.sonymobile.", "com.sonyericsson.", "com.sony."
+            ),
+            listOf("nokia", "hmd") to listOf(
+                "com.hmdglobal.", "com.evenwell."
+            ),
+            listOf("lava", "micromax") to listOf(
+                "com.lava."
+            )
         )
 
         // Trusted open-source, patched & power-user apps (never flagged for benign sideload/mod traits)
         private val TRUSTED_PACKAGE_PREFIXES = listOf(
-            "app.morphe.",             // Morphe Manager & Morphe patched apps (YT, YT Music, Reddit, etc.)
-            "app.revanced.",           // ReVanced Manager, ReVanced patched apps & ReVanced GmsCore
-            "com.mgoogle.android.gms", // MicroG / GmsCore
-            "org.microg.",             // MicroG
-            "com.termux",              // Termux & add-ons
-            "com.radolyn.ayugram",     // AyuGram
-            "org.telegram.messenger",  // Official Telegram direct APK
+            "app.morphe.",
+            "app.revanced.",
+            "com.mgoogle.android.gms",
+            "org.microg.",
+            "com.termux",
+            "com.radolyn.ayugram",
+            "org.telegram.messenger",
             "org.thunderdog.challegram",
-            "org.fdroid.",             // F-Droid
-            "com.aurora.",             // Aurora Store / Droid
-            "dev.imranr.obtainium",    // Obtainium
-            "moe.shizuku.",            // Shizuku
-            "com.liskovsoft.",         // SmartTube
-            "eu.sisik.hackendebug",    // Bugjaeger
+            "org.fdroid.",
+            "com.aurora.",
+            "dev.imranr.obtainium",
+            "moe.shizuku.",
+            "com.liskovsoft.",
+            "eu.sisik.hackendebug",
             "com.brave.browser",
             "org.mozilla.",
             "org.videolan.vlc",
@@ -97,14 +182,14 @@ class ScannerEngine(private val context: Context) {
             LureRule("fastag", listOf("com.ihmcl.", "com.paytm.", "com.npci."))
         )
 
-        // Well-known public AOSP testkey SHA-256 fingerprint
+        // Well-known public AOSP testkey SHA-256 fingerprint (NEVER trusted as an OEM system key!)
         private const val AOSP_TESTKEY_SHA256 =
             "A40DA80A59D170CAA950CF15C18C454D47A39B26989D8B640ECD745BA71BF5DC"
 
         // Image extensions checked for fake-image encrypted payload spoofing
         private val IMAGE_EXTENSIONS = setOf(".png", ".jpg", ".jpeg", ".webp", ".gif")
 
-        // Legitimate compressed/binary asset paths & extensions excluded from raw entropy alerts
+        // Legitimate compressed/binary asset extensions excluded from raw entropy alerts
         private val SKIP_ENTROPY_EXTENSIONS = setOf(
             ".png", ".jpg", ".jpeg", ".webp", ".gif", ".ico", ".svg",
             ".mp3", ".mp4", ".m4a", ".ogg", ".wav", ".webm", ".aac", ".flac",
@@ -141,24 +226,73 @@ class ScannerEngine(private val context: Context) {
         val startMs = System.currentTimeMillis()
         val pm = context.packageManager
 
-        onProgress(5, "PASS 1/4: Reading installed apps...")
+        onProgress(5, "PASS 1/4: Identifying system & OEM keys...")
         onLog("==========================================", "#00E5FF")
-        onLog("  ANDROID TROJAN & DROPPER SCANNER v1.1", "#00E5FF")
+        onLog("  ANDROID TROJAN & DROPPER SCANNER v1.2", "#00E5FF")
         onLog("  Device: ${Build.MANUFACTURER} ${Build.MODEL} (Android ${Build.VERSION.RELEASE})", "#94A3B8")
         onLog("==========================================", "#00E5FF")
-        delay(180)
+        delay(160)
 
         // ------------------------------------------------------------------
-        // PASS 1: Enumerate user-installed apps & identify sideloaded/whitelisted apps
+        // PASS 1: Harvest genuine OEM system signing certs + classify user apps
         // ------------------------------------------------------------------
         onLog("", "#94A3B8")
-        onLog("[PASS 1/4] Reading user apps & install sources...", "#00E5FF")
+        onLog("[PASS 1/4] Verifying OEM system keys & scanning user apps...", "#00E5FF")
 
         val allPackages = getInstalledPackagesCompat(pm)
-        val userPackages = allPackages.filter { pkg ->
-            val appInfo = pkg.applicationInfo ?: return@filter false
-            if (pkg.packageName == context.packageName) return@filter false
-            (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) == 0
+
+        // Step 1A: Build dynamic trust set of cryptographic signing keys used by this phone's real system apps.
+        // Works universally across OnePlus, Xiaomi/Redmi/POCO, Samsung, Vivo, Oppo, Realme, Nothing, Pixel, etc.
+        val systemCertSha256Set = mutableSetOf<String>()
+        for (pkg in allPackages) {
+            val appInfo = pkg.applicationInfo ?: continue
+            if (isCoreSystemApp(appInfo)) {
+                val certs = getCertFingerprints(pkg)
+                for (cert in certs) {
+                    if (!cert.isTestOrDebug) {
+                        systemCertSha256Set.add(cert.sha256)
+                    }
+                }
+            }
+        }
+
+        val deviceOemPrefixes = getCurrentDeviceOemPrefixes()
+        val userPackages = mutableListOf<PackageInfo>()
+        var oemSkippedCount = 0
+
+        for (pkg in allPackages) {
+            val appInfo = pkg.applicationInfo ?: continue
+            val pkgName = pkg.packageName
+            if (pkgName == context.packageName) continue
+
+            // Layer 1: Standard system flag or read-only system partition
+            if (isCoreSystemApp(appInfo)) {
+                continue
+            }
+
+            // Layer 2: Cryptographically signed with the device's own platform or OEM system key
+            val certs = getCertFingerprints(pkg)
+            val isPlatformSigned = try {
+                pm.checkSignatures("android", pkgName) == PackageManager.SIGNATURE_MATCH
+            } catch (_: Exception) {
+                false
+            }
+            val matchesSystemCert = certs.any { !it.isTestOrDebug && systemCertSha256Set.contains(it.sha256) }
+
+            if (isPlatformSigned || matchesSystemCert) {
+                oemSkippedCount++
+                continue
+            }
+
+            // Layer 3: Preloaded OEM app matching THIS phone's manufacturer with firmware/OEM installer (not sideloaded)
+            val installer = getInstallerPackageCompat(pm, pkgName)
+            val hasTestKey = certs.any { it.isTestOrDebug }
+            if (!hasTestKey && isManufacturerPreloadApp(pkgName, installer, deviceOemPrefixes)) {
+                oemSkippedCount++
+                continue
+            }
+
+            userPackages.add(pkg)
         }
 
         val sideloadedPackages = mutableSetOf<String>()
@@ -177,13 +311,18 @@ class ScannerEngine(private val context: Context) {
             installerMap[pkg.packageName] = friendlyInstallerName(installer)
         }
 
-        onLog("  -> User apps scanned   : ${userPackages.size}", "#E2E8F0")
-        onLog("  -> Sideloaded apps     : ${sideloadedPackages.size} (not flagged unless malicious)", "#94A3B8")
-        if (whitelistedCount > 0) {
-            onLog("  -> Known safe mods/FOSS: $whitelistedCount (Morphe / ReVanced / trusted)", "#00E676")
+        onLog("  -> OEM system certs verified : ${systemCertSha256Set.size} keys", "#00E676")
+        if (oemSkippedCount > 0) {
+            onLog("  -> Preloaded OEM apps skipped: $oemSkippedCount (verified system/vendor)", "#00E676")
         }
+        onLog("  -> User apps to audit        : ${userPackages.size}", "#E2E8F0")
+        onLog("  -> Sideloaded user apps      : ${sideloadedPackages.size}", "#94A3B8")
+        if (whitelistedCount > 0) {
+            onLog("  -> Trusted mods/FOSS         : $whitelistedCount (Morphe / ReVanced / trusted)", "#00E676")
+        }
+
         onProgress(22, "PASS 2/4: Checking active Accessibility hooks...")
-        delay(180)
+        delay(160)
 
         // ------------------------------------------------------------------
         // PASS 2: Active Accessibility Services Audit
@@ -200,14 +339,14 @@ class ScannerEngine(private val context: Context) {
                 val tag = when {
                     isWhitelistedPackage(accPkg) -> "Trusted"
                     sideloadedPackages.contains(accPkg) -> "SIDELOADED!"
-                    else -> "Play Store / System"
+                    else -> "Store / System"
                 }
                 val col = if (tag == "SIDELOADED!") "#FF5252" else "#CBD5E1"
                 onLog("     * $accPkg [$tag]", col)
             }
         }
         onProgress(38, "PASS 3/4: Deep APK forensic inspection...")
-        delay(180)
+        delay(160)
 
         // ------------------------------------------------------------------
         // PASS 3: High-Precision Forensic Inspection (Only Real Trojan Signals)
@@ -254,7 +393,6 @@ class ScannerEngine(private val context: Context) {
             var score = 0
             val reasons = mutableListOf<String>()
 
-            // Inspect APK internals on disk (proof we actually read inside the APK!)
             var sha256 = ""
             var isMorpheOrRevancedPatched = isWhitelisted
             val sourceDir = appInfo.sourceDir
@@ -272,13 +410,11 @@ class ScannerEngine(private val context: Context) {
                 }
             }
 
-            // Always apply confirmed trojan DEX markers (SvcGuard) & malformed AXML even if whitelisted
             score += apkForensics.addedScore
             reasons.addAll(apkForensics.findings)
 
-            // Skip benign sideload heuristics for whitelisted FOSS / Morphe / ReVanced apps
             if (!isMorpheOrRevancedPatched) {
-                // 1. Sideloaded app with ACTIVE Accessibility Service ON (classic screen/OTP spyware)
+                // 1. Sideloaded app with ACTIVE Accessibility Service ON
                 if (isSideloaded && hasActiveAcc) {
                     score += 75
                     reasons.add("ACTIVE Accessibility Service ON on a sideloaded app (can read screen & steal bank OTPs)")
@@ -312,7 +448,7 @@ class ScannerEngine(private val context: Context) {
                     reasons.add("Sideloaded app combines Device Admin with install/Accessibility hooks")
                 }
 
-                // 4. Public AOSP TestKey Certificate (only risky when paired with dropper/SMS/lure/AXML)
+                // 4. Public AOSP TestKey Certificate (only when paired with risky traits)
                 val certIssue = checkSigningCert(pkg)
                 if (certIssue != null && isSideloaded) {
                     val hasRiskyBehavior = hasSmsPerm || declaresAccService || declaresDeviceAdmin ||
@@ -330,7 +466,6 @@ class ScannerEngine(private val context: Context) {
                 }
             }
 
-            // Compute SHA-256 for flagged apps (or top suspicious sideloaded apps if VirusTotal key provided)
             val shouldHashForVt = !vtApiKey.isNullOrBlank() && isSideloaded && !isMorpheOrRevancedPatched &&
                 (score >= 30 || hasSmsPerm || declaresAccService || (hasInstallPerm && hasQueryAll))
 
@@ -360,7 +495,6 @@ class ScannerEngine(private val context: Context) {
                 val color = if (level == RiskLevel.CRITICAL) "#FF5252" else "#FF7043"
                 onLog("  [${level.name}] $appName ($pkgName) — Score: $score", color)
             } else if (shouldHashForVt && sha256.isNotEmpty()) {
-                // Keep as candidate for optional VirusTotal verification without false-flagging offline
                 val candidate = AppFinding(
                     appName = appName,
                     packageName = pkgName,
@@ -511,11 +645,12 @@ class ScannerEngine(private val context: Context) {
         onLog("  SCAN COMPLETE in ${String.format(Locale.US, "%.1f", durationSec)}s — VERDICT: ${overall.name}", verdictColor)
         onLog("==========================================", "#00E5FF")
         onProgress(100, "Scan Complete")
-        delay(220)
+        delay(200)
 
         return ScanSummary(
             totalUserApps = userPackages.size,
             sideloadedCount = sideloadedPackages.size,
+            oemSkippedCount = oemSkippedCount,
             whitelistedCount = whitelistedCount,
             activeAccessibilityCount = activeAccessibilityPkgs.size,
             vpnActive = vpnActive,
@@ -526,6 +661,82 @@ class ScannerEngine(private val context: Context) {
             scanDurationSec = durationSec,
             vtCheckedCount = vtCheckedCount
         )
+    }
+
+    // ------------------------------------------------------------------
+    // Universal System & OEM App Verification Helpers
+    // ------------------------------------------------------------------
+    private fun isCoreSystemApp(appInfo: ApplicationInfo): Boolean {
+        val isSystemFlag = (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+        val isUpdatedSystem = (appInfo.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
+        if (isSystemFlag || isUpdatedSystem) return true
+
+        val src = appInfo.sourceDir.orEmpty()
+        return SYSTEM_PARTITION_PREFIXES.any { src.startsWith(it) }
+    }
+
+    private fun getCurrentDeviceOemPrefixes(): List<String> {
+        val mfr = "${Build.MANUFACTURER} ${Build.BRAND}".lowercase(Locale.US)
+        val matched = mutableListOf<String>()
+        for ((brands, prefixes) in MANUFACTURER_OEM_PREFIXES) {
+            if (brands.any { mfr.contains(it) }) {
+                matched.addAll(prefixes)
+            }
+        }
+        return matched
+    }
+
+    private fun isManufacturerPreloadApp(
+        pkgName: String,
+        installer: String?,
+        deviceOemPrefixes: List<String>
+    ): Boolean {
+        if (deviceOemPrefixes.isEmpty()) return false
+        val pkgLower = pkgName.lowercase(Locale.US)
+        val matchesOwnBrand = deviceOemPrefixes.any { pkgLower.startsWith(it) }
+        if (!matchesOwnBrand) return false
+
+        // Only trust as OEM preload if it came from factory firmware (installer == null/blank)
+        // or an official store/OEM system updater — NEVER if sideloaded via WhatsApp/Chrome/PackageInstaller!
+        return installer.isNullOrBlank() || TRUSTED_INSTALLERS.contains(installer)
+    }
+
+    private data class CertInfo(
+        val sha256: String,
+        val isTestOrDebug: Boolean
+    )
+
+    private fun getCertFingerprints(pkg: PackageInfo): List<CertInfo> {
+        val results = mutableListOf<CertInfo>()
+        try {
+            val signatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                val info = pkg.signingInfo ?: return results
+                if (info.hasMultipleSigners()) info.apkContentsSigners else info.signingCertificateHistory
+            } else {
+                @Suppress("DEPRECATION")
+                pkg.signatures
+            } ?: return results
+
+            val md = MessageDigest.getInstance("SHA-256")
+            val cf = CertificateFactory.getInstance("X.509")
+
+            for (sig in signatures) {
+                val raw = sig.toByteArray()
+                val shaHex = md.digest(raw).joinToString("") { "%02X".format(it) }
+                var isDebugOrTest = (shaHex == AOSP_TESTKEY_SHA256)
+                if (!isDebugOrTest) {
+                    val cert = cf.generateCertificate(ByteArrayInputStream(raw)) as? X509Certificate
+                    val subject = cert?.subjectX500Principal?.name.orEmpty()
+                    if (subject.contains("CN=Android Debug", ignoreCase = true)) {
+                        isDebugOrTest = true
+                    }
+                }
+                results.add(CertInfo(shaHex, isDebugOrTest))
+            }
+        } catch (_: Exception) {
+            // Ignore malformed cert
+        }
+        return results
     }
 
     private fun isWhitelistedPackage(pkgName: String): Boolean {
@@ -541,7 +752,7 @@ class ScannerEngine(private val context: Context) {
             if (nameLower.contains(rule.keyword) || pkgLower.contains(rule.keyword.replace(" ", ""))) {
                 val isOfficial = rule.officialPrefixes.any { pkgLower.startsWith(it.lowercase(Locale.US)) }
                 if (!isOfficial) {
-                    return "Fake app lure: pretends to be (${appName}) but was installed outside Play Store with unofficial package ($pkgName)"
+                    return "Fake app lure: pretends to be ($appName) but was installed outside Play Store with unofficial package ($pkgName)"
                 }
             }
         }
@@ -566,7 +777,6 @@ class ScannerEngine(private val context: Context) {
 
         try {
             ZipFile(sourcePath).use { zip ->
-                // Check if APK contains Morphe or ReVanced patch metadata (so user-renamed Morphe apps stay whitelisted)
                 if (zip.getEntry("assets/morphe/") != null ||
                     zip.getEntry("assets/revanced/") != null ||
                     zip.getEntry("META-INF/MORPHE.SF") != null ||
@@ -596,7 +806,6 @@ class ScannerEngine(private val context: Context) {
                     if (entry.isDirectory) continue
                     val nameLower = entry.name.lowercase(Locale.US)
 
-                    // Check DEX files for high-confidence banking trojan markers (SvcGuard) & Morphe patch class markers
                     if (nameLower.startsWith("classes") && nameLower.endsWith(".dex") && entry.size <= 16_000_000L) {
                         if (!foundSvcGuard && streamContainsMarker(zip, entry, TROJAN_DEX_MARKERS)) {
                             foundSvcGuard = true
@@ -608,10 +817,8 @@ class ScannerEngine(private val context: Context) {
                         }
                     }
 
-                    // Skip asset heuristics for trusted/modded apps
                     if (!isSideloaded || isWhitelisted || detectedModSignature) continue
 
-                    // Check assets/ for real hidden APKs, disguised fake images, or encrypted dropper blobs
                     if (nameLower.startsWith("assets/") && entry.size >= 32_768L) {
                         if (SAFE_ASSET_FOLDERS.any { nameLower.startsWith(it) }) continue
 
@@ -623,14 +830,12 @@ class ScannerEngine(private val context: Context) {
                             sample[2] == 0x03.toByte() &&
                             sample[3] == 0x04.toByte()
 
-                        // Only flag ZIP inside assets if it ACTUALLY contains an Android APK (AndroidManifest.xml or classes.dex)!
                         if (isZipHeader) {
                             if (!foundEmbeddedApk && zipEntryContainsAndroidApk(zip, entry)) {
                                 foundEmbeddedApk = true
                                 score += 75
                                 notes.add("Hidden Stage-2 APK payload embedded inside assets (${entry.name})")
                             }
-                            // Do NOT double-count normal ZIP asset bundles (like Chaquopy/Python) as encrypted blobs!
                             continue
                         }
 
@@ -640,7 +845,6 @@ class ScannerEngine(private val context: Context) {
                             if (dot >= 0) fn.substring(dot) else ""
                         }
 
-                        // Disguised image extension whose header isn't a real image + high entropy
                         if (!foundDisguisedImage && IMAGE_EXTENSIONS.contains(ext) && !hasValidImageMagic(sample) && entropy >= 7.90) {
                             foundDisguisedImage = true
                             score += 55
@@ -661,7 +865,6 @@ class ScannerEngine(private val context: Context) {
             // Skip unreadable APKs safely
         }
 
-        // If SvcGuard was found, never allow mod marker to hide it!
         val effectiveMod = detectedModSignature && notes.none { it.contains("SvcGuard") }
         return ApkForensicResult(score, notes, effectiveMod)
     }
@@ -783,32 +986,14 @@ class ScannerEngine(private val context: Context) {
     }
 
     private fun checkSigningCert(pkg: PackageInfo): String? {
-        try {
-            val signatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                val info = pkg.signingInfo ?: return null
-                if (info.hasMultipleSigners()) info.apkContentsSigners else info.signingCertificateHistory
-            } else {
-                @Suppress("DEPRECATION")
-                pkg.signatures
-            } ?: return null
-
-            val md = MessageDigest.getInstance("SHA-256")
-            val cf = CertificateFactory.getInstance("X.509")
-
-            for (sig in signatures) {
-                val raw = sig.toByteArray()
-                val shaHex = md.digest(raw).joinToString("") { "%02X".format(it) }
-                if (shaHex == AOSP_TESTKEY_SHA256) {
-                    return "Signed with generic public Android test key (commonly used by fake banking trojan APKs)"
-                }
-                val cert = cf.generateCertificate(ByteArrayInputStream(raw)) as? X509Certificate
-                val subject = cert?.subjectX500Principal?.name.orEmpty()
-                if (subject.contains("CN=Android Debug", ignoreCase = true)) {
-                    return "Signed with a generic Android Debug certificate"
-                }
+        val certs = getCertFingerprints(pkg)
+        for (c in certs) {
+            if (c.sha256 == AOSP_TESTKEY_SHA256) {
+                return "Signed with generic public Android test key (commonly used by fake banking trojan APKs)"
             }
-        } catch (_: Exception) {
-            // Ignore malformed cert errors
+            if (c.isTestOrDebug) {
+                return "Signed with a generic Android Debug certificate"
+            }
         }
         return null
     }
@@ -882,7 +1067,8 @@ class ScannerEngine(private val context: Context) {
     private fun getInstallerPackageCompat(pm: PackageManager, pkgName: String): String? {
         return try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                pm.getInstallSourceInfo(pkgName).installingPackageName
+                val info = pm.getInstallSourceInfo(pkgName)
+                info.installingPackageName ?: info.initiatingPackageName
             } else {
                 pm.getInstallerPackageName(pkgName)
             }
@@ -896,6 +1082,10 @@ class ScannerEngine(private val context: Context) {
             null, "" -> "Unknown / Sideloaded APK"
             "com.android.vending" -> "Google Play Store"
             "com.sec.android.app.samsungapps" -> "Samsung Galaxy Store"
+            "com.oplus.sau", "com.oplus.ota" -> "OEM System Updater"
+            "com.xiaomi.mipicks", "com.xiaomi.discover" -> "Xiaomi GetApps"
+            "com.vivo.appstore", "com.bbk.appstore" -> "Vivo AppStore"
+            "com.heytap.market", "com.oppo.market", "com.oneplus.appmarket" -> "OEM App Market"
             "com.whatsapp", "com.whatsapp.w4b" -> "WhatsApp (Sideloaded)"
             "org.telegram.messenger", "org.telegram.messenger.web" -> "Telegram (Sideloaded)"
             "com.android.chrome" -> "Chrome Browser (Sideloaded)"

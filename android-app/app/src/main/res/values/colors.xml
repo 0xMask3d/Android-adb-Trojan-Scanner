@@ -10,6 +10,5 @@
     <color name="accent_green">#00C853</color>
     <color name="risk_critical">#D32F2F</color>
     <color name="risk_high">#E65100</color>
-    <color name="risk_medium">#B26A00</color>
     <color name="risk_safe">#1B5E20</color>
 </resources>

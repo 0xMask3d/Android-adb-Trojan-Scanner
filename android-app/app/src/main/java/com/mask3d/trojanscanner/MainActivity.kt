@@ -39,6 +39,7 @@ class MainActivity : AppCompatActivity() {
         private const val VT_API_URL = "https://www.virustotal.com/gui/my-apikey"
     }
 
+    private lateinit var rootContainer: View
     private lateinit var rootScroll: ScrollView
     private lateinit var rootContent: LinearLayout
 
@@ -89,17 +90,18 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupEdgeToEdgeInsets() {
-        // Keep status bar & navigation bar icons white on our dark background
         WindowCompat.getInsetsController(window, window.decorView).apply {
             isAppearanceLightStatusBars = false
             isAppearanceLightNavigationBars = false
         }
 
-        val scroll = findViewById<View>(R.id.rootScroll)
-        val extraTop = (12 * resources.displayMetrics.density).toInt()
-        val extraBottom = (16 * resources.displayMetrics.density).toInt()
+        // Apply system-bar & display-cutout padding to the OUTER container (outside ScrollView)
+        // so scrolled content NEVER slides behind the clock, notch, or battery bar!
+        val outer = findViewById<View>(R.id.rootContainer)
+        val extraTop = (8 * resources.displayMetrics.density).toInt()
+        val extraBottom = (12 * resources.displayMetrics.density).toInt()
 
-        ViewCompat.setOnApplyWindowInsetsListener(scroll) { v, insets ->
+        ViewCompat.setOnApplyWindowInsetsListener(outer) { v, insets ->
             val bars = insets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or
                     WindowInsetsCompat.Type.displayCutout() or
@@ -111,6 +113,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun bindViews() {
+        rootContainer = findViewById(R.id.rootContainer)
         rootScroll = findViewById(R.id.rootScroll)
         rootContent = findViewById(R.id.rootContent)
 
@@ -152,19 +155,17 @@ class MainActivity : AppCompatActivity() {
         if (saved.isNotBlank()) {
             etVtKey.setText(saved)
             tvSavedKeyHint.visibility = View.VISIBLE
-            tvSavedKeyHint.text = "Saved VirusTotal API key loaded. Just tap Start Scan!"
+            tvSavedKeyHint.text = "Saved VirusTotal API key loaded. Just tap Save & Scan!"
         } else {
             tvSavedKeyHint.visibility = View.GONE
         }
     }
 
     private fun setupClickListeners() {
-        // 1-Tap NO: Start 100% offline scan right away
         btnNoOffline.setOnClickListener {
             startScan(vtApiKey = null)
         }
 
-        // 1-Tap YES: Show simple paste box for VirusTotal key
         btnYesVt.setOnClickListener {
             layoutVtBox.visibility = if (layoutVtBox.visibility == View.VISIBLE) View.GONE else View.VISIBLE
             val current = etVtKey.text.toString().trim()
@@ -173,13 +174,11 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // 1-Tap Get VirusTotal API Key link button right on the first screen
         btnGetKeyHome.setOnClickListener {
             val intent = Intent(Intent.ACTION_VIEW, Uri.parse(VT_API_URL))
             startActivity(intent)
         }
 
-        // 1-Tap PASTE from clipboard
         btnPasteKey.setOnClickListener {
             val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
             val clipText = clipboard?.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString()?.trim()
@@ -191,7 +190,6 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // Save key & launch scan with VirusTotal enabled
         btnStartVtScan.setOnClickListener {
             val key = etVtKey.text.toString().trim()
             if (key.length < 20) {
@@ -313,7 +311,7 @@ class MainActivity : AppCompatActivity() {
                 cardVerdict.setBackgroundResource(R.drawable.bg_badge_safe)
                 tvVerdictTitle.text = "PHONE LOOKS SAFE"
                 tvVerdictSubtitle.text =
-                    "No banking trojans, active Accessibility spyware hooks, or hidden dropper payloads were found across ${summary.totalUserApps} apps."
+                    "No banking trojans, active Accessibility spyware hooks, or hidden dropper payloads were found across ${summary.totalUserApps} user apps."
             }
         }
 
@@ -324,7 +322,7 @@ class MainActivity : AppCompatActivity() {
 
         containerFindings.removeAllViews()
         if (summary.findings.isEmpty()) {
-            tvFindingsHeader.text = "0 threats found — your sideloaded & trusted apps look clean."
+            tvFindingsHeader.text = "0 threats found — your phone looks clean."
         } else {
             tvFindingsHeader.text = "Detected Threats (${summary.findings.size})"
             val inflater = LayoutInflater.from(this)
@@ -407,9 +405,9 @@ class MainActivity : AppCompatActivity() {
     private fun copySummaryToClipboard() {
         val summary = lastSummary ?: return
         val report = buildString {
-            appendLine("=== Android Trojan Scanner v1.1 Report ===")
+            appendLine("=== Android Trojan Scanner v1.2 Report ===")
             appendLine("Verdict: ${summary.overallVerdict.name}")
-            appendLine("User Apps: ${summary.totalUserApps} | Sideloaded: ${summary.sideloadedCount} | Threats: ${summary.findings.size}")
+            appendLine("User Apps: ${summary.totalUserApps} | OEM Preloads Skipped: ${summary.oemSkippedCount} | Sideloaded: ${summary.sideloadedCount} | Threats: ${summary.findings.size}")
             appendLine("Active Accessibility: ${summary.activeAccessibilityCount} | VPN Active: ${if (summary.vpnActive) "YES" else "NO"}")
             appendLine()
             if (summary.findings.isEmpty()) {

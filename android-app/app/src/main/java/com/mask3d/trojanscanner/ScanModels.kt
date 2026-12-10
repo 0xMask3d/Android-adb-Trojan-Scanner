@@ -22,6 +22,7 @@ data class AppFinding(
 data class ScanSummary(
     val totalUserApps: Int,
     val sideloadedCount: Int,
+    val oemSkippedCount: Int,
     val whitelistedCount: Int,
     val activeAccessibilityCount: Int,
     val vpnActive: Boolean,

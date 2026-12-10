@@ -91,19 +91,17 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           tag_name: apk-latest
-          name: Android Trojan Scanner APK (v1.1.0)
+          name: Android Trojan Scanner APK (v1.2.0)
           overwrite_files: true
           fail_on_unmatched_files: true
           body: |
-            ### Android Trojan Scanner APK v1.1.0 (Standalone — No PC, No Root, No Shizuku)
+            ### Android Trojan Scanner APK v1.2.0 (Standalone — No PC, No Root, No Shizuku)
 
             Automatically built from source via GitHub Actions.
 
-            **What's New in v1.1.0:**
-            - Fixed status bar / camera cutout overlap on Android 15+ and centered the home screen
-            - Added a direct 1-tap **Get VirusTotal API Key** button right on the first screen
-            - Eliminated false positives on legitimate sideloaded apps (Morphe, ReVanced, MicroG, AyuGram, Termux, F-Droid, etc.)
-            - Upgraded forensic detection to verify embedded APKs (`AndroidManifest.xml` / `classes.dex`), catch Indian Govt/Banking/Telecom scam lures, corrupted AXML, `SvcGuard` DEX markers, active Accessibility spyware, and SMS/OTP stealers
+            **What's New in v1.2.0:**
+            - **Universal OEM & Preloaded System App Exclusion:** Dynamically verifies each phone's real system signing certificates, system partition paths, official OEM updaters (`com.oplus.sau`, Xiaomi GetApps/Discover, Samsung Galaxy Store, Vivo/iQOO AppStore, etc.), and first-boot OEM preload apps so stock apps on OnePlus, Redmi/Xiaomi/POCO, Samsung, Oppo, Realme, Vivo, iQOO, Nothing, Motorola, and Pixel are never falsely flagged as trojans.
+            - **Fixed Scrolling Status-Bar Overlap:** Content now stays strictly below the status bar clock, camera cutout, and battery bar even while scrolling.
 
             Download **`Android-Trojan-Scanner.apk`** below to install on Android 7.0+.
           files: |

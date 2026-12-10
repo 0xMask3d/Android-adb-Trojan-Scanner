@@ -322,7 +322,7 @@ object RawApkZipReader {
     }
 
     /**
-     * Inspects APK signing certificates across v1 (META-INF/*.RSA/.DSA/.EC) AND v2/v3 APK Signing Block
+     * Inspects APK signing certificates across v1 (META-INF RSA, DSA, EC files) AND v2/v3 APK Signing Block
      * so SCAN APK detects public AOSP TestKey & Android Debug certificates without installing the APK.
      */
     fun inspectSigningCertificates(
@@ -346,7 +346,7 @@ object RawApkZipReader {
             }
         }
 
-        // 1. Check v1 PKCS#7 signature files (META-INF/*.RSA, *.DSA, *.EC)
+        // 1. Check v1 PKCS#7 signature files (META-INF RSA, DSA, EC)
         for (entry in archive.entries) {
             if (entry.isDirectory) continue
             val lower = entry.name.lowercase(Locale.US)

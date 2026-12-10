@@ -58,7 +58,7 @@
                     android:textSize="12sp" />
             </LinearLayout>
 
-            <!-- STATE 1: SIMPLE TAP-ONLY SETUP CARD -->
+            <!-- STATE 1: SIMPLE TAP ONLY SETUP CARD -->
             <LinearLayout
                 android:id="@+id/cardSetup"
                 android:layout_width="match_parent"
@@ -116,7 +116,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="56dp"
                     android:layout_marginTop="16dp"
-                    android:text="NO — START QUICK OFFLINE SCAN"
+                    android:text="NO, START QUICK OFFLINE SCAN"
                     android:textColor="@color/bg_dark"
                     android:textSize="13.5sp"
                     android:textStyle="bold"
@@ -129,7 +129,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="54dp"
                     android:layout_marginTop="10dp"
-                    android:text="YES — I HAVE A VIRUSTOTAL API KEY"
+                    android:text="YES, I HAVE A VIRUSTOTAL API KEY"
                     android:textColor="@color/accent_cyan"
                     android:textSize="13.5sp"
                     android:textStyle="bold"
@@ -344,7 +344,6 @@
                     android:layout_marginTop="12dp"
                     android:orientation="horizontal">
 
-                    <!-- BOX 1: APPS -> Opens Android All Apps Settings -->
                     <LinearLayout
                         android:id="@+id/boxStatApps"
                         android:layout_width="0dp"
@@ -376,7 +375,6 @@
                             android:textSize="11sp" />
                     </LinearLayout>
 
-                    <!-- BOX 2: SIDELOAD -> Opens Sideloaded Apps List -->
                     <LinearLayout
                         android:id="@+id/boxStatSideload"
                         android:layout_width="0dp"
@@ -409,7 +407,6 @@
                             android:textSize="11sp" />
                     </LinearLayout>
 
-                    <!-- BOX 3: ACCESS. -> Opens Active Accessibility Apps List -->
                     <LinearLayout
                         android:id="@+id/boxStatAcc"
                         android:layout_width="0dp"
@@ -442,7 +439,6 @@
                             android:textSize="11sp" />
                     </LinearLayout>
 
-                    <!-- BOX 4: THREATS -> Opens Detected Trojans / Threats List -->
                     <LinearLayout
                         android:id="@+id/boxStatThreats"
                         android:layout_width="0dp"

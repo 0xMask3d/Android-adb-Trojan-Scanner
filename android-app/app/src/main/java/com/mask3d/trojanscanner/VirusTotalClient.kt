@@ -8,9 +8,14 @@ import java.net.URL
 
 data class VtLookupResult(
     val status: VtStatus,
+    val httpCode: Int = 0,
     val malicious: Int = 0,
     val suspicious: Int = 0,
+    val harmless: Int = 0,
+    val undetected: Int = 0,
     val totalEngines: Int = 0,
+    val fileType: String = "",
+    val flaggedVendors: List<String> = emptyList(),
     val message: String = ""
 )
 
@@ -30,8 +35,8 @@ object VirusTotalClient {
             val url = URL("https://www.virustotal.com/api/v3/files/$sha256")
             conn = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
-                connectTimeout = 12_000
-                readTimeout = 12_000
+                connectTimeout = 15_000
+                readTimeout = 15_000
                 setRequestProperty("x-apikey", apiKey.trim())
                 setRequestProperty("Accept", "application/json")
             }
@@ -40,10 +45,26 @@ object VirusTotalClient {
                 200 -> {
                     val body = BufferedReader(InputStreamReader(conn.inputStream)).use { it.readText() }
                     val root = JSONObject(body)
-                    val stats = root
+                    val attrs = root
                         .optJSONObject("data")
                         ?.optJSONObject("attributes")
-                        ?.optJSONObject("last_analysis_stats")
+                    val stats = attrs?.optJSONObject("last_analysis_stats")
+                    val resultsObj = attrs?.optJSONObject("last_analysis_results")
+                    val typeDesc = attrs?.optString("type_description", "").orEmpty()
+
+                    val vendors = mutableListOf<String>()
+                    if (resultsObj != null) {
+                        val keys = resultsObj.keys()
+                        while (keys.hasNext()) {
+                            val vendor = keys.next()
+                            val entry = resultsObj.optJSONObject(vendor) ?: continue
+                            val cat = entry.optString("category", "")
+                            if (cat == "malicious" || cat == "suspicious") {
+                                val resName = entry.optString("result", cat)
+                                vendors.add("$vendor ($resName)")
+                            }
+                        }
+                    }
 
                     if (stats != null) {
                         val malicious = stats.optInt("malicious", 0)
@@ -53,22 +74,51 @@ object VirusTotalClient {
                         val total = malicious + suspicious + harmless + undetected
                         VtLookupResult(
                             status = VtStatus.FOUND,
+                            httpCode = code,
                             malicious = malicious,
                             suspicious = suspicious,
+                            harmless = harmless,
+                            undetected = undetected,
                             totalEngines = total,
-                            message = "$malicious/$total engines flagged malicious"
+                            fileType = typeDesc,
+                            flaggedVendors = vendors,
+                            message = "$malicious malicious, $suspicious suspicious, $harmless harmless, $undetected undetected (total $total engines)"
                         )
                     } else {
-                        VtLookupResult(VtStatus.ERROR, message = "Unexpected VirusTotal JSON format")
+                        VtLookupResult(
+                            status = VtStatus.ERROR,
+                            httpCode = code,
+                            message = "Unexpected VirusTotal JSON format"
+                        )
                     }
                 }
-                404 -> VtLookupResult(VtStatus.NOT_FOUND, message = "Unknown hash (not yet in VirusTotal)")
-                401, 403 -> VtLookupResult(VtStatus.UNAUTHORIZED, message = "Invalid VirusTotal API key")
-                429 -> VtLookupResult(VtStatus.RATE_LIMITED, message = "Free API rate limit reached")
-                else -> VtLookupResult(VtStatus.ERROR, message = "HTTP $code from VirusTotal")
+                404 -> VtLookupResult(
+                    status = VtStatus.NOT_FOUND,
+                    httpCode = code,
+                    message = "Connected to VirusTotal API v3 (HTTP 404). Hash not yet in VirusTotal database."
+                )
+                401, 403 -> VtLookupResult(
+                    status = VtStatus.UNAUTHORIZED,
+                    httpCode = code,
+                    message = "VirusTotal rejected the API key (HTTP $code). Check your key."
+                )
+                429 -> VtLookupResult(
+                    status = VtStatus.RATE_LIMITED,
+                    httpCode = code,
+                    message = "Connected to VirusTotal API v3, free quota rate limit reached (HTTP 429)."
+                )
+                else -> VtLookupResult(
+                    status = VtStatus.ERROR,
+                    httpCode = code,
+                    message = "HTTP $code response from VirusTotal"
+                )
             }
         } catch (e: Exception) {
-            VtLookupResult(VtStatus.ERROR, message = e.localizedMessage ?: "Network error")
+            VtLookupResult(
+                status = VtStatus.ERROR,
+                httpCode = 0,
+                message = e.localizedMessage ?: "Network connection error"
+            )
         } finally {
             conn?.disconnect()
         }

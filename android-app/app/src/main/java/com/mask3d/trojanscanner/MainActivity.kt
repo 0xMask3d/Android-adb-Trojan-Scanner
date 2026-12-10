@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.text.SpannableStringBuilder
@@ -30,6 +31,7 @@ import com.google.android.material.button.MaterialButton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
 
@@ -204,7 +206,7 @@ class MainActivity : AppCompatActivity() {
                 etVtKey.setText(clipText)
                 Toast.makeText(this, "API key pasted!", Toast.LENGTH_SHORT).show()
             } else {
-                Toast.makeText(this, "Clipboard is empty — copy your key first", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Clipboard is empty. Copy your key first.", Toast.LENGTH_SHORT).show()
             }
         }
 
@@ -221,27 +223,20 @@ class MainActivity : AppCompatActivity() {
             startScan(vtApiKey = key)
         }
 
-        // ------------------------------------------------------------------
-        // Interactive 4-Box Controls
-        // ------------------------------------------------------------------
-        // Box 1: Apps -> Open Android Settings All Installed Apps
         boxStatApps.setOnClickListener {
             openAndroidAllAppsSettings()
         }
 
-        // Box 2: Sideload -> Show Sideloaded Apps list with individual Uninstall (App Info) buttons
         boxStatSideload.setOnClickListener {
             val summary = lastSummary ?: return@setOnClickListener
             selectResultTab(summary, ResultTab.SIDELOAD)
         }
 
-        // Box 3: Access. -> Show Active Accessibility Apps list with individual Uninstall (App Info) buttons
         boxStatAcc.setOnClickListener {
             val summary = lastSummary ?: return@setOnClickListener
             selectResultTab(summary, ResultTab.ACCESSIBILITY)
         }
 
-        // Box 4: Threats -> Show Detected Trojans / Suspicious Apps list with individual Uninstall (App Info) buttons
         boxStatThreats.setOnClickListener {
             val summary = lastSummary ?: return@setOnClickListener
             selectResultTab(summary, ResultTab.THREATS)
@@ -364,24 +359,30 @@ class MainActivity : AppCompatActivity() {
         btnToggleLog.text = "SHOW CMD LOG"
         layoutResults.visibility = View.VISIBLE
 
+        val vtNote = if (summary.vtModeEnabled) {
+            "\nVirusTotal: ${summary.vtConnectionStatus}"
+        } else {
+            ""
+        }
+
         when (summary.overallVerdict) {
             RiskLevel.CRITICAL -> {
                 cardVerdict.setBackgroundResource(R.drawable.bg_badge_critical)
-                tvVerdictTitle.text = "HIGH RISK — TROJAN DETECTED!"
+                tvVerdictTitle.text = "HIGH RISK: TROJAN DETECTED!"
                 tvVerdictSubtitle.text =
-                    "Strong banking trojan or dropper signs found (${summary.criticalCount} critical). Tap UNINSTALL on any flagged app below."
+                    "Strong banking trojan or dropper signs found (${summary.criticalCount} critical). Tap UNINSTALL on any flagged app below.$vtNote"
             }
             RiskLevel.HIGH -> {
                 cardVerdict.setBackgroundResource(R.drawable.bg_badge_high)
-                tvVerdictTitle.text = "WARNING — SUSPICIOUS APP FOUND"
+                tvVerdictTitle.text = "WARNING: SUSPICIOUS APP FOUND"
                 tvVerdictSubtitle.text =
-                    "Suspicious permissions or dropper traits detected. Check the flagged apps below and uninstall any you do not recognize."
+                    "Suspicious permissions or dropper traits detected. Check the flagged apps below and uninstall any you do not recognize.$vtNote"
             }
             RiskLevel.SAFE -> {
                 cardVerdict.setBackgroundResource(R.drawable.bg_badge_safe)
                 tvVerdictTitle.text = "PHONE LOOKS SAFE"
                 tvVerdictSubtitle.text =
-                    "No banking trojans, active Accessibility spyware hooks, or hidden dropper payloads were found across ${summary.totalUserApps} user apps."
+                    "No banking trojans, active Accessibility spyware hooks, or hidden dropper payloads were found across ${summary.totalUserApps} user apps.$vtNote"
             }
         }
 
@@ -397,7 +398,6 @@ class MainActivity : AppCompatActivity() {
     private fun selectResultTab(summary: ScanSummary, tab: ResultTab) {
         activeTab = tab
 
-        // Highlight active box border so user clearly sees which list is open
         boxStatApps.setBackgroundResource(R.drawable.bg_card)
         boxStatSideload.setBackgroundResource(
             if (tab == ResultTab.SIDELOAD) R.drawable.bg_card_selected else R.drawable.bg_card
@@ -420,7 +420,7 @@ class MainActivity : AppCompatActivity() {
             }
             ResultTab.THREATS -> {
                 if (summary.findings.isEmpty()) {
-                    tvFindingsHeader.text = "0 threats found — tap any box above to inspect apps."
+                    tvFindingsHeader.text = "0 threats found. Tap any box above to inspect apps."
                 } else {
                     tvFindingsHeader.text = "Detected Threats (${summary.findings.size})"
                 }
@@ -433,7 +433,7 @@ class MainActivity : AppCompatActivity() {
 
         if (itemsToDisplay.isEmpty()) {
             if (tab == ResultTab.SIDELOAD) {
-                tvFindingsHeader.text = "0 sideloaded apps found — all user apps came from official stores."
+                tvFindingsHeader.text = "0 sideloaded apps found. All user apps came from official stores."
             } else if (tab == ResultTab.ACCESSIBILITY) {
                 tvFindingsHeader.text = "0 apps have Accessibility Service turned ON."
             }
@@ -500,7 +500,6 @@ class MainActivity : AppCompatActivity() {
             tvVt.visibility = View.GONE
         }
 
-        // Separate UNINSTALL button per app -> opens Android App Info page to uninstall/manage
         btnUninstall.setOnClickListener {
             openAppInfoPage(finding.packageName)
         }
@@ -518,25 +517,69 @@ class MainActivity : AppCompatActivity() {
     private fun copySummaryToClipboard() {
         val summary = lastSummary ?: return
         val report = buildString {
-            appendLine("=== Android Trojan Scanner v1.3 Report ===")
-            appendLine("Verdict: ${summary.overallVerdict.name}")
+            appendLine("=== Android Trojan Scanner v1.3.2 Full Report ===")
+            appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL} (Android ${Build.VERSION.RELEASE})")
+            appendLine("Verdict: ${summary.overallVerdict.name} | Duration: ${String.format(Locale.US, "%.1f", summary.scanDurationSec)}s")
             appendLine("User Apps: ${summary.totalUserApps} | OEM Preloads Skipped: ${summary.oemSkippedCount} | Sideloaded: ${summary.sideloadedCount} | Threats: ${summary.findings.size}")
             appendLine("Active Accessibility: ${summary.activeAccessibilityCount} | VPN Active: ${if (summary.vpnActive) "YES" else "NO"}")
+            appendLine("VirusTotal API: ${summary.vtConnectionStatus}")
             appendLine()
+
+            if (summary.vtModeEnabled) {
+                appendLine("=== VirusTotal API v3 Lookup Details ===")
+                if (summary.vtRecords.isEmpty()) {
+                    appendLine("No lookups performed.")
+                } else {
+                    for (rec in summary.vtRecords) {
+                        appendLine("* ${rec.appName} (${rec.packageName})")
+                        appendLine("  Status : ${rec.statusLabel}")
+                        appendLine("  SHA256 : ${rec.sha256}")
+                        appendLine("  Details: ${rec.detailMessage}")
+                        if (rec.flaggedVendors.isNotEmpty()) {
+                            appendLine("  Vendors: ${rec.flaggedVendors.joinToString(", ")}")
+                        }
+                    }
+                }
+                appendLine()
+            }
+
+            appendLine("=== Detected Threats (${summary.findings.size}) ===")
             if (summary.findings.isEmpty()) {
                 appendLine("No trojans or droppers found.")
             } else {
                 for (f in summary.findings) {
-                    appendLine("[${f.riskLevel.name}] ${f.appName} (${f.packageName})")
+                    appendLine("[${f.riskLevel.name}] ${f.appName} (${f.packageName}) | Score: ${f.riskScore}")
                     appendLine("  Source: ${f.installerLabel}")
-                    f.reasons.forEach { appendLine("  - $it") }
-                    if (!f.vtSummary.isNullOrBlank()) appendLine("  - VirusTotal: ${f.vtSummary}")
-                    appendLine()
+                    f.reasons.forEach { appendLine("  * $it") }
+                    if (!f.vtSummary.isNullOrBlank()) appendLine("  * VirusTotal: ${f.vtSummary}")
                 }
+            }
+            appendLine()
+
+            appendLine("=== Sideloaded Apps Inspected (${summary.sideloadedApps.size}) ===")
+            if (summary.sideloadedApps.isEmpty()) {
+                appendLine("None.")
+            } else {
+                for (s in summary.sideloadedApps) {
+                    val vtPart = if (!s.vtSummary.isNullOrBlank()) " | VT: ${s.vtSummary}" else ""
+                    appendLine("* ${s.appName} (${s.packageName}) | ${s.installerLabel} | ${s.badgeType.name}$vtPart")
+                }
+            }
+            appendLine()
+
+            appendLine("=== All User Apps Audited (${summary.scannedUserAppNames.size}) ===")
+            for (u in summary.scannedUserAppNames) {
+                appendLine("* $u")
+            }
+            appendLine()
+
+            appendLine("=== Live Forensic Console Log ===")
+            for (line in plainLogLines) {
+                appendLine(line)
             }
         }
         val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         clipboard?.setPrimaryClip(ClipData.newPlainText("Trojan Scan Report", report))
-        Toast.makeText(this, "Clean report copied to clipboard!", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "Full scan log copied to clipboard!", Toast.LENGTH_SHORT).show()
     }
 }

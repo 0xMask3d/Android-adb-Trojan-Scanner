@@ -14,6 +14,21 @@ enum class AppBadgeType {
     ACCESSIBILITY_ACTIVE
 }
 
+data class VtCheckRecord(
+    val appName: String,
+    val packageName: String,
+    val sha256: String,
+    val httpCode: Int,
+    val statusLabel: String,
+    val malicious: Int,
+    val suspicious: Int,
+    val harmless: Int,
+    val undetected: Int,
+    val totalEngines: Int,
+    val flaggedVendors: List<String>,
+    val detailMessage: String
+)
+
 data class AppFinding(
     val appName: String,
     val packageName: String,
@@ -42,6 +57,10 @@ data class ScanSummary(
     val findings: List<AppFinding>,
     val sideloadedApps: List<AppFinding>,
     val accessibilityApps: List<AppFinding>,
+    val scannedUserAppNames: List<String>,
     val scanDurationSec: Double,
-    val vtCheckedCount: Int
+    val vtModeEnabled: Boolean,
+    val vtConnectionStatus: String,
+    val vtCheckedCount: Int,
+    val vtRecords: List<VtCheckRecord>
 )

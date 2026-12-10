@@ -1,0 +1,4 @@
+* Full forensic scan log is now included when tapping Copy Report.
+* Added explicit VirusTotal API v3 connection status, queried SHA256 hashes, HTTP response codes, and full engine breakdown in logs and reports.
+* Added detailed per app inspection logs showing scanned apps and inspected APK components.
+* Cleaned up dashboard text and formatting across all screens.

@@ -5,7 +5,10 @@ All notable changes to **Android Trojan Scanner** (`com.mask3d.trojanscanner`) a
 ## v1.4.4 (versionCode 11)
 * Added `RawApkZipReader`, a zero write raw tolerant ZIP forensic parser used in both `SCAN APK` and `OFFLINE SCAN` so poisoned ZIP entries never trigger Android 14+ `ZipPathValidator` aborts.
 * Added Tier 1 generic BadPack evasion detection: poisoned ZIP paths (leading `/`, `..`, control chars), root level decoy `AndroidManifest.xml` / `classes.dex` / `resources.arsc` collisions, fake ZIP encryption flags, unsupported compression methods, tampered `STORED` sizes, and Local vs Central Directory header mismatches.
-* Added v1 (`META-INF/*.RSA/.DSA/.EC`) and v2/v3 (`APK Signing Block`) certificate inspection to `SCAN APK` to flag public AOSP TestKey droppers prior to installation.
+* Added v1 (`META-INF` RSA, DSA, EC) and v2/v3 (`APK Signing Block`) certificate inspection to `SCAN APK` to flag public AOSP TestKey droppers prior to installation.
+* Fixed Back button and swipe back navigation: pressing Back on scan results returns to Home instead of closing the app, and pressing Back during an active scan shows a Cancel Scan confirmation dialog.
+* Added live uninstall auto refresh: returning from App Info after uninstalling a flagged or sideloaded app immediately removes it from all result tabs, recalculates all 4 stat counters, and switches the verdict banner to `PHONE LOOKS SAFE` once zero threats remain.
+* Added an automatic top `Update available` banner on app launch showing the latest GitHub release tag, APK file size, a release notes info popup (`i`), a direct `Update` download button, and a dismiss button (`X`), failing silently when offline.
 * Verified across 110 scenarios (80 legitimate apps with 0 false positives, 30 real trojans detected cleanly through generic forensics with zero hardcoded hash blocklists).
 
 ## v1.4.3 (versionCode 10)

@@ -1,10 +1,24 @@
-Android Trojan Scanner is a lightweight, open source forensic scanner built to detect banking trojans, fake scam APKs, hidden launcherless apps, active Accessibility spyware hooks, Device Admin locks, and two stage APK droppers on Android devices without root, Shizuku, a PC, or runtime permission popups.
+Android Trojan Scanner is a standalone, open source forensic scanner built to detect banking trojans, fake scam APKs, BadPack armored droppers, hidden launcherless apps, active Accessibility spyware hooks, Device Admin uninstall blockers, and two stage droppers without root, Shizuku, a PC, or runtime permission popups.
 
-Key Features:
-* Scan APK Files In Memory: Inspect downloaded APK files using Android's system document picker with zero storage permissions before installing them.
-* Offline 4 Pass Forensic Engine: Inspects installed APK archives directly on your phone for malformed AndroidManifest headers, embedded Stage 2 APKs, disguised encrypted payloads, public AOSP testkey signatures, SvcGuard background markers, and dynamic DEX loaders.
-* Trojan Hook & Fraud Detection: Detects launcherless hidden icon apps, active Accessibility Services, active Device Administrators, Notification Listener OTP stealers, Call/USSD forwarding hijacks, NFC relay malware, fake VPN Play Protect blockers, and Indian scam lures (fake mParivahan, MyJio, IPTV, Wedding Cards, Electricity Bills, Courier, EPFO, Credit Card Protection, Bank KYC, and fake System Updates).
-* Live Device Security Posture Monitor: Auto refreshes on resume and display changes to report Android security patch age, USB and Wireless Debugging status, and active cast or virtual displays (screen mirroring audit) with zero permissions.
-* Universal OEM Verification: Automatically verifies genuine system signing keys and preloaded updaters across OnePlus, Xiaomi, Redmi, POCO, Samsung, Vivo, Oppo, Realme, Nothing, Motorola, and Pixel so built in phone apps are not falsely flagged.
-* Smart VirusTotal API v3 Support: Runs 100% offline by default, or lets you paste your own free VirusTotal API key for automatic batch of 4 SHA256 lookups (with 60 second cooldowns, skip wait control, and smart skipping of clean locally patched Morphe/ReVanced apps). No APK files are ever uploaded.
-* Complete Privacy: Zero ads, zero trackers, zero scan logs saved to storage, and zero background network calls on launch (on demand GitHub update check only when tapped).
+KEY FEATURES
+
+* 100% Offline 4 Pass Forensic Engine (OFFLINE SCAN)
+  Audits sideloaded apps across 2 tiers (Hard Forensic Proof + Multi Signal Kill Chains) verified for zero false positives on legitimate FOSS, VPN, ad blocker, and patched apps.
+
+* Standalone SCAN APK Memory Auditor (Zero Storage Permissions)
+  Inspect any downloaded .apk file from WhatsApp, Telegram, or a browser purely in memory before installing it.
+
+* Raw Tolerant ZIP & BadPack Evasion Parser
+  Bypasses Android 14+ ZipPathValidator crashes to catch armored banking trojans using poisoned ZIP paths, decoy AndroidManifest entries, fake encryption flags, unsupported compression methods, and header mismatches while still extracting real manifests, DEX files, assets, and v1/v2/v3 signing certificates (AOSP TestKey).
+
+* Deep Threat Coverage
+  Detects hidden Stage 2 APKs (Manifest + DEX), SvcGuard markers, hardcoded Telegram Bot API C2 OTP stealers, dynamic DexClassLoader payloads, hidden launcherless apps, active Accessibility takeovers, Device Admin uninstall blockers, Notification Listener OTP stealers, Call/USSD hijack combos, NFC relay fraud, fake VPN Play Protect blockers, and major scam lures (fake mParivahan, eChallan, KSEB, Wedding Cards, YONO SBI, PM Kisan, India Post, and fake updates).
+
+* Live Device Security Posture & Interactive Results
+  Monitors Android Security Patch age, USB and Wireless Debugging status, and active Cast/Virtual Displays. Uninstalled apps disappear automatically from scan results the moment you return from App Info, recalculating counts and flipping the verdict to safe once all threats are removed. Includes smart Back navigation, Cancel Scan confirmation, scrollable live CMD forensic console, Safe Mode removal guide, and full report Copy/Share.
+
+* Optional VirusTotal API v3 Hash Checks & Automatic Update Banner
+  Optionally verify APK SHA256 hashes (never uploading APK files) using your own free VirusTotal API key with smart batch of 4 rate limiting, plus an automatic top Update available bar linked to GitHub Releases.
+
+PRIVACY
+Zero ads, zero trackers, zero analytics, zero runtime permission popups, and zero storage writes.

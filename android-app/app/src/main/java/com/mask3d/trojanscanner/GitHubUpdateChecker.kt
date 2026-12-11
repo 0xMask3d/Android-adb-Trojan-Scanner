@@ -5,90 +5,140 @@ import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Locale
 
-data class UpdateCheckResult(
+data class GitHubUpdateResult(
     val success: Boolean,
     val updateAvailable: Boolean,
-    val latestVersion: String = "",
-    val releaseUrl: String = "https://github.com/0xMask3d/Android-adb-Trojan-Scanner/releases/latest",
-    val message: String = ""
+    val latestVersion: String,
+    val releaseUrl: String,
+    val message: String,
+    val apkDownloadUrl: String = "",
+    val apkSizeLabel: String = "",
+    val releaseNotes: String = ""
 )
 
 object GitHubUpdateChecker {
 
-    private const val API_URL =
+    private const val LATEST_RELEASE_API =
         "https://api.github.com/repos/0xMask3d/Android-adb-Trojan-Scanner/releases/latest"
-    private const val FALLBACK_URL =
+    private const val FALLBACK_RELEASES_URL =
         "https://github.com/0xMask3d/Android-adb-Trojan-Scanner/releases/latest"
 
-    fun checkLatestRelease(currentVersion: String): UpdateCheckResult {
+    fun checkLatestRelease(installedVersion: String): GitHubUpdateResult {
         var conn: HttpURLConnection? = null
         return try {
-            val url = URL(API_URL)
+            val url = URL(LATEST_RELEASE_API)
             conn = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
-                connectTimeout = 10_000
-                readTimeout = 10_000
+                connectTimeout = 6000
+                readTimeout = 6000
                 setRequestProperty("Accept", "application/vnd.github+json")
-                setRequestProperty("User-Agent", "AndroidTrojanScanner/$currentVersion")
+                setRequestProperty("User-Agent", "Android-Trojan-Scanner")
             }
 
             val code = conn.responseCode
             if (code != 200) {
-                return UpdateCheckResult(
+                return GitHubUpdateResult(
                     success = false,
                     updateAvailable = false,
+                    latestVersion = "",
+                    releaseUrl = FALLBACK_RELEASES_URL,
                     message = "GitHub returned HTTP $code"
                 )
             }
 
-            val body = BufferedReader(InputStreamReader(conn.inputStream)).use { it.readText() }
-            val json = JSONObject(body)
-            val tagName = json.optString("tag_name", "").trim()
-            val htmlUrl = json.optString("html_url", FALLBACK_URL).ifBlank { FALLBACK_URL }
+            val bodyText = BufferedReader(InputStreamReader(conn.inputStream)).use { reader ->
+                reader.readText()
+            }
+            val json = JSONObject(bodyText)
+            val rawTag = json.optString("tag_name", "").trim()
+            val htmlUrl = json.optString("html_url", FALLBACK_RELEASES_URL)
+                .ifBlank { FALLBACK_RELEASES_URL }
+            val releaseNotes = json.optString("body", "").trim()
 
-            if (tagName.isBlank()) {
-                return UpdateCheckResult(
+            if (rawTag.isBlank()) {
+                return GitHubUpdateResult(
                     success = false,
                     updateAvailable = false,
-                    message = "No release tag found"
+                    latestVersion = "",
+                    releaseUrl = htmlUrl,
+                    message = "No published release found yet."
                 )
             }
 
-            val newer = isRemoteNewer(currentVersion, tagName)
-            UpdateCheckResult(
+            var apkUrl = ""
+            var apkSizeLabel = ""
+            val assets = json.optJSONArray("assets")
+            if (assets != null) {
+                for (i in 0 until assets.length()) {
+                    val asset = assets.optJSONObject(i) ?: continue
+                    val name = asset.optString("name", "")
+                    if (name.endsWith(".apk", ignoreCase = true)) {
+                        apkUrl = asset.optString("browser_download_url", "").trim()
+                        val sizeBytes = asset.optLong("size", 0L)
+                        if (sizeBytes > 0L) {
+                            apkSizeLabel = formatSize(sizeBytes)
+                        }
+                        break
+                    }
+                }
+            }
+
+            val displayTag = if (rawTag.startsWith("v", ignoreCase = true)) rawTag else "v$rawTag"
+            val newer = isNewerVersion(rawTag, installedVersion)
+            val installedClean = installedVersion.trim().removePrefix("v").removePrefix("V")
+
+            GitHubUpdateResult(
                 success = true,
                 updateAvailable = newer,
-                latestVersion = if (tagName.startsWith("v", ignoreCase = true)) tagName else "v$tagName",
+                latestVersion = displayTag,
                 releaseUrl = htmlUrl,
-                message = if (newer) "Update available: $tagName" else "You are on the latest version (v$currentVersion)"
+                message = if (newer) {
+                    "Update available: $displayTag"
+                } else {
+                    "You are on the latest version (v$installedClean)."
+                },
+                apkDownloadUrl = apkUrl.ifBlank { htmlUrl },
+                apkSizeLabel = apkSizeLabel,
+                releaseNotes = releaseNotes
             )
         } catch (e: Exception) {
-            UpdateCheckResult(
+            GitHubUpdateResult(
                 success = false,
                 updateAvailable = false,
-                message = e.localizedMessage ?: "Could not reach GitHub"
+                latestVersion = "",
+                releaseUrl = FALLBACK_RELEASES_URL,
+                message = e.localizedMessage ?: "Network unavailable"
             )
         } finally {
             conn?.disconnect()
         }
     }
 
-    private fun isRemoteNewer(currentRaw: String, remoteRaw: String): Boolean {
-        val cur = parseSemVer(currentRaw)
-        val rem = parseSemVer(remoteRaw)
-        val maxLen = maxOf(cur.size, rem.size)
-        for (i in 0 until maxLen) {
-            val c = cur.getOrElse(i) { 0 }
-            val r = rem.getOrElse(i) { 0 }
-            if (r > c) return true
-            if (r < c) return false
+    private fun formatSize(bytes: Long): String {
+        val kb = bytes / 1024.0
+        val mb = kb / 1024.0
+        return if (mb >= 1.0) {
+            String.format(Locale.US, "%.1f MB", mb)
+        } else {
+            String.format(Locale.US, "%.0f KB", kb.coerceAtLeast(1.0))
         }
-        return false
     }
 
-    private fun parseSemVer(raw: String): List<Int> {
-        val cleaned = raw.trim().removePrefix("v").removePrefix("V").substringBefore("-")
-        return cleaned.split(".").map { it.filter(Char::isDigit).toIntOrNull() ?: 0 }
+    internal fun isNewerVersion(latestRaw: String, installedRaw: String): Boolean {
+        val latestCore = latestRaw.trim().removePrefix("v").removePrefix("V").substringBefore("-").substringBefore("+")
+        val installedCore = installedRaw.trim().removePrefix("v").removePrefix("V").substringBefore("-").substringBefore("+")
+
+        val latestParts = latestCore.split(".").map { it.toIntOrNull() ?: 0 }
+        val installedParts = installedCore.split(".").map { it.toIntOrNull() ?: 0 }
+        val maxLen = maxOf(latestParts.size, installedParts.size)
+
+        for (i in 0 until maxLen) {
+            val l = latestParts.getOrElse(i) { 0 }
+            val c = installedParts.getOrElse(i) { 0 }
+            if (l != c) return l > c
+        }
+        return false
     }
 }

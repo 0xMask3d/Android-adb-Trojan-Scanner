@@ -22,6 +22,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
@@ -68,7 +69,11 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var tvVersionBadge: TextView
     private lateinit var layoutUpdateBanner: LinearLayout
-    private lateinit var tvUpdateBannerText: TextView
+    private lateinit var tvUpdateBannerVersion: TextView
+    private lateinit var tvUpdateBannerSubtitle: TextView
+    private lateinit var btnUpdateInfo: ImageView
+    private lateinit var btnUpdateAction: MaterialButton
+    private lateinit var btnUpdateDismiss: ImageView
 
     private lateinit var cardSetup: View
     private lateinit var layoutVtBox: View
@@ -135,6 +140,10 @@ class MainActivity : AppCompatActivity() {
     private var isScanning: Boolean = false
     private var scanSessionId: Int = 0
     private var cancelScanDialog: AlertDialog? = null
+    private var latestUpdateResult: GitHubUpdateResult? = null
+    private var updateBannerDismissed: Boolean = false
+    private var isCheckingUpdates: Boolean = false
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     private val displayListener = object : DisplayManager.DisplayListener {
         override fun onDisplayAdded(displayId: Int) {
@@ -168,9 +177,11 @@ class MainActivity : AppCompatActivity() {
         setupClickListeners()
         setupBackNavigation()
         showSetupScreen()
+        checkForUpdates(userInitiated = false)
     }
 
     override fun onDestroy() {
+        mainHandler.removeCallbacksAndMessages(null)
         cancelScanDialog?.dismiss()
         cancelScanDialog = null
         activeScanJob?.cancel()
@@ -181,6 +192,10 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         loadVersionAndPosture()
+        refreshResultsForUninstalledApps()
+        if (layoutResults.visibility == View.VISIBLE && lastSummary != null) {
+            mainHandler.postDelayed({ refreshResultsForUninstalledApps() }, 350L)
+        }
         try {
             if (!displayListenerRegistered) {
                 val dm = getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager
@@ -233,7 +248,11 @@ class MainActivity : AppCompatActivity() {
 
         tvVersionBadge = findViewById(R.id.tvVersionBadge)
         layoutUpdateBanner = findViewById(R.id.layoutUpdateBanner)
-        tvUpdateBannerText = findViewById(R.id.tvUpdateBannerText)
+        tvUpdateBannerVersion = findViewById(R.id.tvUpdateBannerVersion)
+        tvUpdateBannerSubtitle = findViewById(R.id.tvUpdateBannerSubtitle)
+        btnUpdateInfo = findViewById(R.id.btnUpdateInfo)
+        btnUpdateAction = findViewById(R.id.btnUpdateAction)
+        btnUpdateDismiss = findViewById(R.id.btnUpdateDismiss)
 
         cardSetup = findViewById(R.id.cardSetup)
         layoutVtBox = findViewById(R.id.layoutVtBox)
@@ -365,8 +384,18 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupClickListeners() {
-        layoutUpdateBanner.setOnClickListener {
-            openUrlInBrowser(latestReleaseUrl)
+        btnUpdateAction.setOnClickListener {
+            val targetUrl = latestUpdateResult?.apkDownloadUrl?.ifBlank { latestReleaseUrl } ?: latestReleaseUrl
+            openUrlInBrowser(targetUrl)
+        }
+
+        btnUpdateInfo.setOnClickListener {
+            showUpdateInfoDialog()
+        }
+
+        btnUpdateDismiss.setOnClickListener {
+            updateBannerDismissed = true
+            layoutUpdateBanner.visibility = View.GONE
         }
 
         btnScanApk.setOnClickListener {
@@ -431,7 +460,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         btnCheckUpdates.setOnClickListener {
-            runOnDemandUpdateCheck()
+            checkForUpdates(userInitiated = true)
         }
 
         btnSkipVtWait.setOnClickListener {
@@ -489,31 +518,175 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun runOnDemandUpdateCheck() {
-        btnCheckUpdates.isEnabled = false
-        btnCheckUpdates.text = "Checking GitHub..."
+    private fun checkForUpdates(userInitiated: Boolean) {
+        if (isCheckingUpdates) return
+        isCheckingUpdates = true
+        if (userInitiated) {
+            updateBannerDismissed = false
+            btnCheckUpdates.isEnabled = false
+            btnCheckUpdates.text = "Checking GitHub..."
+        }
         val installedVer = getInstalledVersionName()
 
         lifecycleScope.launch {
-            val result = withContext(Dispatchers.IO) {
-                GitHubUpdateChecker.checkLatestRelease(installedVer)
-            }
-            btnCheckUpdates.isEnabled = true
-            btnCheckUpdates.text = "Check for Updates"
-
-            if (result.success && result.updateAvailable) {
-                latestReleaseUrl = result.releaseUrl
-                tvUpdateBannerText.text =
-                    "Update Available: ${result.latestVersion} • Tap to Download from GitHub ↗"
-                layoutUpdateBanner.visibility = View.VISIBLE
-                Toast.makeText(this@MainActivity, "New release ${result.latestVersion} found!", Toast.LENGTH_SHORT).show()
-            } else if (result.success) {
-                layoutUpdateBanner.visibility = View.GONE
-                Toast.makeText(this@MainActivity, result.message, Toast.LENGTH_SHORT).show()
-            } else {
-                Toast.makeText(this@MainActivity, "Update check failed: ${result.message}", Toast.LENGTH_SHORT).show()
+            try {
+                val result = withContext(Dispatchers.IO) {
+                    GitHubUpdateChecker.checkLatestRelease(installedVer)
+                }
+                if (result.success && result.updateAvailable) {
+                    latestUpdateResult = result
+                    latestReleaseUrl = result.releaseUrl
+                    val versionLine = if (result.apkSizeLabel.isNotBlank()) {
+                        "${result.latestVersion} • ${result.apkSizeLabel}"
+                    } else {
+                        result.latestVersion
+                    }
+                    tvUpdateBannerVersion.text = versionLine
+                    tvUpdateBannerSubtitle.text = "Update available"
+                    if (!updateBannerDismissed || userInitiated) {
+                        layoutUpdateBanner.visibility = View.VISIBLE
+                    }
+                    if (userInitiated) {
+                        Toast.makeText(
+                            this@MainActivity,
+                            "New release ${result.latestVersion} found!",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                } else if (result.success) {
+                    latestUpdateResult = null
+                    layoutUpdateBanner.visibility = View.GONE
+                    if (userInitiated) {
+                        Toast.makeText(this@MainActivity, result.message, Toast.LENGTH_SHORT).show()
+                    }
+                } else if (userInitiated) {
+                    Toast.makeText(
+                        this@MainActivity,
+                        "Update check failed: ${result.message}",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            } finally {
+                isCheckingUpdates = false
+                if (userInitiated) {
+                    btnCheckUpdates.isEnabled = true
+                    btnCheckUpdates.text = "Check for Updates"
+                }
             }
         }
+    }
+
+    private fun showUpdateInfoDialog() {
+        val res = latestUpdateResult ?: return
+        val titleText = if (res.apkSizeLabel.isNotBlank()) {
+            "Update ${res.latestVersion} (${res.apkSizeLabel})"
+        } else {
+            "Update ${res.latestVersion}"
+        }
+        val notesClean = res.releaseNotes
+            .replace(Regex("(?m)^#+\s*"), "")
+            .replace("**", "")
+            .trim()
+            .ifBlank {
+                "A newer version of Android Trojan Scanner (${res.latestVersion}) is ready to download from GitHub Releases."
+            }
+
+        AlertDialog.Builder(this)
+            .setTitle(titleText)
+            .setMessage(notesClean)
+            .setPositiveButton("UPDATE") { _, _ ->
+                val targetUrl = res.apkDownloadUrl.ifBlank { res.releaseUrl }
+                openUrlInBrowser(targetUrl)
+            }
+            .setNeutralButton("RELEASE PAGE") { _, _ ->
+                openUrlInBrowser(res.releaseUrl)
+            }
+            .setNegativeButton("CLOSE", null)
+            .show()
+    }
+
+    private fun isPackageInstalled(pkgName: String): Boolean {
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                packageManager.getPackageInfo(
+                    pkgName,
+                    android.content.pm.PackageManager.PackageInfoFlags.of(0L)
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                packageManager.getPackageInfo(pkgName, 0)
+            }
+            true
+        } catch (_: android.content.pm.PackageManager.NameNotFoundException) {
+            false
+        } catch (_: Exception) {
+            true
+        }
+    }
+
+    private fun refreshResultsForUninstalledApps() {
+        val summary = lastSummary ?: return
+        if (summary.isStandaloneApkScan || layoutResults.visibility != View.VISIBLE) return
+
+        val trackedPackages = linkedSetOf<String>()
+        summary.findings.forEach { trackedPackages.add(it.packageName) }
+        summary.sideloadedApps.forEach { trackedPackages.add(it.packageName) }
+        summary.accessibilityApps.forEach { trackedPackages.add(it.packageName) }
+
+        val removedPackages = trackedPackages.filterNot { isPackageInstalled(it) }.toSet()
+        if (removedPackages.isEmpty()) return
+
+        val newFindings = summary.findings.filterNot { removedPackages.contains(it.packageName) }
+        val newSideloaded = summary.sideloadedApps.filterNot { removedPackages.contains(it.packageName) }
+        val newAccessibility = summary.accessibilityApps.filterNot { removedPackages.contains(it.packageName) }
+        val newScannedNames = summary.scannedUserAppNames.filterNot { entry ->
+            removedPackages.any { pkg -> entry.contains("($pkg)") }
+        }
+
+        val removedAdminCount = (summary.findings + summary.sideloadedApps + summary.accessibilityApps)
+            .distinctBy { it.packageName }
+            .count { removedPackages.contains(it.packageName) && it.hasActiveDeviceAdmin }
+
+        val newCritical = newFindings.count { it.riskLevel == RiskLevel.CRITICAL }
+        val newHigh = newFindings.count { it.riskLevel == RiskLevel.HIGH }
+        val newOverall = when {
+            newCritical > 0 -> RiskLevel.CRITICAL
+            newHigh > 0 -> RiskLevel.HIGH
+            else -> RiskLevel.SAFE
+        }
+        val newTotalApps = (summary.totalUserApps - removedPackages.size)
+            .coerceAtLeast(newSideloaded.size)
+
+        val updatedSummary = summary.copy(
+            totalUserApps = newTotalApps,
+            sideloadedCount = newSideloaded.size,
+            activeAccessibilityCount = newAccessibility.size,
+            activeDeviceAdminCount = (summary.activeDeviceAdminCount - removedAdminCount).coerceAtLeast(0),
+            criticalCount = newCritical,
+            highCount = newHigh,
+            overallVerdict = newOverall,
+            findings = newFindings,
+            sideloadedApps = newSideloaded,
+            accessibilityApps = newAccessibility,
+            scannedUserAppNames = newScannedNames
+        )
+
+        lastSummary = updatedSummary
+        val savedTab = activeTab
+        val savedLogVisible = cardTerminal.visibility == View.VISIBLE
+        renderResults(
+            summary = updatedSummary,
+            targetTab = savedTab,
+            scrollToTop = false,
+            keepLogVisibility = savedLogVisible
+        )
+
+        val label = if (removedPackages.size == 1) {
+            "Uninstalled app removed from results."
+        } else {
+            "${removedPackages.size} uninstalled apps removed from results."
+        }
+        Toast.makeText(this, label, Toast.LENGTH_SHORT).show()
     }
 
     private fun showLivePostureDialog() {
@@ -845,9 +1018,16 @@ If a banking trojan blocks you from tapping Uninstall or closes Settings automat
         }
     }
 
-    private fun renderResults(summary: ScanSummary) {
-        cardTerminal.visibility = View.GONE
-        btnToggleLog.text = "SHOW CMD LOG"
+    private fun renderResults(
+        summary: ScanSummary,
+        targetTab: ResultTab = ResultTab.THREATS,
+        scrollToTop: Boolean = true,
+        keepLogVisibility: Boolean = false
+    ) {
+        if (!keepLogVisibility) {
+            cardTerminal.visibility = View.GONE
+            btnToggleLog.text = "SHOW CMD LOG"
+        }
         layoutResults.visibility = View.VISIBLE
 
         if (summary.isStandaloneApkScan) {
@@ -916,8 +1096,10 @@ If a banking trojan blocks you from tapping Uninstall or closes Settings automat
         tvStatAcc.text = summary.activeAccessibilityCount.toString()
         tvStatThreats.text = (summary.criticalCount + summary.highCount).toString()
 
-        selectResultTab(summary, ResultTab.THREATS)
-        rootScroll.post { rootScroll.scrollTo(0, 0) }
+        selectResultTab(summary, targetTab)
+        if (scrollToTop) {
+            rootScroll.post { rootScroll.scrollTo(0, 0) }
+        }
     }
 
     private fun selectResultTab(summary: ScanSummary, tab: ResultTab) {

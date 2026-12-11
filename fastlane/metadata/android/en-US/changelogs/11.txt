@@ -2,4 +2,5 @@
 * Automatically detects BadPack banking trojan tampering (poisoned ZIP entry paths, decoy AndroidManifest entries, unsupported compression methods, fake password encryption bits, and Local vs Central Directory header mismatches) while continuing to extract and audit the real manifest, DEX, and assets.
 * Added v1, v2, and v3 APK signing certificate inspection to SCAN APK to flag public AOSP TestKey droppers before installation.
 * Fixed Back button navigation: pressing Back on scan results returns to Home instead of closing the app, and pressing Back during an active scan asks whether to cancel the scan or continue scanning.
-* Verified across 110 scenarios (80 legitimate apps with 0 false positives, 30 real trojans detected cleanly via generic forensics with zero hardcoded hash blocklists).
+* Uninstalled apps now disappear automatically from the scan results list and recalculate threat counts and verdict the moment you return from App Info.
+* Added an automatic top Update Available banner on launch showing the latest GitHub release version, APK size, release notes popup, direct Update button, and dismiss button.

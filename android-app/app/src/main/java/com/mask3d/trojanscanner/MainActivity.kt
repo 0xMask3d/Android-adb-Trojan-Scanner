@@ -584,7 +584,7 @@ class MainActivity : AppCompatActivity() {
             "Update ${res.latestVersion}"
         }
         val notesClean = res.releaseNotes
-            .replace(Regex("(?m)^#+\s*"), "")
+            .replace(Regex("""(?m)^#+\s*"""), "")
             .replace("**", "")
             .trim()
             .ifBlank {

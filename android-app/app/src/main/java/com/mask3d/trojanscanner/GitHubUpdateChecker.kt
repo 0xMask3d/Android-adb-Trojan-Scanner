@@ -21,9 +21,9 @@ data class GitHubUpdateResult(
 object GitHubUpdateChecker {
 
     private const val LATEST_RELEASE_API =
-        "https://api.github.com/repos/0xMask3d/Android-adb-Trojan-Scanner/releases/latest"
+        "https://api.github.com/repos/hunter-pkg/Android-adb-Trojan-Scanner/releases/latest"
     private const val FALLBACK_RELEASES_URL =
-        "https://github.com/0xMask3d/Android-adb-Trojan-Scanner/releases/latest"
+        "https://github.com/hunter-pkg/Android-adb-Trojan-Scanner/releases/latest"
 
     fun checkLatestRelease(installedVersion: String): GitHubUpdateResult {
         var conn: HttpURLConnection? = null

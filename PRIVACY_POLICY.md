@@ -2,7 +2,7 @@
 
 **Last Updated:** December 2026  
 **Package ID:** `com.mask3d.trojanscanner`  
-**Repository:** https://github.com/0xMask3d/Android-adb-Trojan-Scanner
+**Repository:** https://github.com/hunter-pkg/Android-adb-Trojan-Scanner
 
 Android Trojan Scanner is an open source, standalone forensic security utility designed with strict user privacy in mind.
 
@@ -15,7 +15,7 @@ Android Trojan Scanner is an open source, standalone forensic security utility d
 ## 2. Network Requests
 All 4 pass offline scans (`OFFLINE SCAN`) and standalone APK forensic checks (`SCAN APK`) run completely locally on your device. The app only makes network connections in two specific cases:
 
-1. **GitHub Releases Update Check:** On app launch (and whenever you manually tap **Check for Updates**), the app performs a lightweight, anonymous, read only HTTPS `GET` request to the public GitHub Releases API (`https://api.github.com/repos/0xMask3d/Android-adb-Trojan-Scanner/releases/latest`) to check if a newer version is available and display the top **Update available** banner. No personal data, app lists, or device identifiers are included in this request. If the device is offline, the check fails silently without interrupting offline scanning.
+1. **GitHub Releases Update Check:** On app launch (and whenever you manually tap **Check for Updates**), the app performs a lightweight, anonymous, read only HTTPS `GET` request to the public GitHub Releases API (`https://api.github.com/repos/hunter-pkg/Android-adb-Trojan-Scanner/releases/latest`) to check if a newer version is available and display the top **Update available** banner. No personal data, app lists, or device identifiers are included in this request. If the device is offline, the check fails silently without interrupting offline scanning.
 2. **Optional VirusTotal API v3 Hash Lookup:** Only if you explicitly paste your own free VirusTotal API key and tap **VIRUSTOTAL SCAN** (or scan a standalone `.apk` file after saving a key), the app sends only the cryptographic **SHA256 hash** of eligible APK files to `https://www.virustotal.com/api/v3/files/{sha256}`. Actual APK files, app data, and personal files are never uploaded. Your use of VirusTotal is subject to [VirusTotal's Privacy Policy](https://cloud.google.com/terms/secops/privacy-notice).
 
 ## 3. Permissions Used
@@ -27,4 +27,4 @@ Android Trojan Scanner requests **zero dangerous runtime permissions** (no permi
 Tapping **VIEW ON VT**, **Get Free Key**, or **Update** opens the corresponding official VirusTotal or GitHub URL in your device's web browser.
 
 ## 5. Contact & Open Source Transparency
-Because Android Trojan Scanner is open source under the MIT License, you can inspect the complete source code at any time on [GitHub](https://github.com/0xMask3d/Android-adb-Trojan-Scanner) or report questions via [GitHub Issues](https://github.com/0xMask3d/Android-adb-Trojan-Scanner/issues).
+Because Android Trojan Scanner is open source under the MIT License, you can inspect the complete source code at any time on [GitHub](https://github.com/hunter-pkg/Android-adb-Trojan-Scanner) or report questions via [GitHub Issues](https://github.com/hunter-pkg/Android-adb-Trojan-Scanner/issues).

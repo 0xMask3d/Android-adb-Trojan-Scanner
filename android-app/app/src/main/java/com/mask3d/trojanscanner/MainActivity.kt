@@ -54,7 +54,7 @@ class MainActivity : AppCompatActivity() {
         private const val KEY_VT_API = "vt_api_key"
         private const val VT_API_URL = "https://www.virustotal.com/gui/my-apikey"
         private const val GITHUB_RELEASES_URL =
-            "https://github.com/0xMask3d/Android-adb-Trojan-Scanner/releases/latest"
+            "https://github.com/hunter-pkg/Android-adb-Trojan-Scanner/releases/latest"
     }
 
     private enum class ResultTab {

@@ -53,6 +53,8 @@ class MainActivity : AppCompatActivity() {
         private const val PREFS_NAME = "trojan_scanner_prefs"
         private const val KEY_VT_API = "vt_api_key"
         private const val VT_API_URL = "https://www.virustotal.com/gui/my-apikey"
+        private const val PRIVACY_POLICY_URL =
+            "https://github.com/hunter-pkg/Android-adb-Trojan-Scanner/blob/main/PRIVACY_POLICY.md"
         private const val GITHUB_RELEASES_URL =
             "https://github.com/hunter-pkg/Android-adb-Trojan-Scanner/releases/latest"
     }
@@ -417,6 +419,10 @@ class MainActivity : AppCompatActivity() {
             if (layoutVtBox.visibility == View.VISIBLE && etVtKey.text.toString().trim().isNotEmpty()) {
                 tvSavedKeyHint.visibility = View.VISIBLE
             }
+        }
+
+        findViewById<android.view.View>(R.id.btnPrivacyPolicy).setOnClickListener {
+            openUrlInBrowser(PRIVACY_POLICY_URL)
         }
 
         btnGetKeyHome.setOnClickListener {

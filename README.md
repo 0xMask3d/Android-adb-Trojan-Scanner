@@ -1,19 +1,19 @@
 # Android Trojan Scanner
 
-**[Download Latest APK](https://github.com/0xMask3d/Android-adb-Trojan-Scanner/releases/latest)**
+**[Download Latest APK](https://github.com/hunter-pkg/Android-adb-Trojan-Scanner/releases/latest)**
 
 A standalone, open source Android forensic scanner built to detect banking trojans, fake scam APKs, BadPack armored droppers, hidden launcherless apps, active Accessibility spyware hooks, Device Admin uninstall blockers, and two stage droppers without root, Shizuku, a PC, or runtime permission popups.
 
 ## Download
 
-Get the latest permanently signed standalone APK from **[Latest Release](https://github.com/0xMask3d/Android-adb-Trojan-Scanner/releases/latest)** (always points to the newest release).
+Get the latest permanently signed standalone APK from **[Latest Release](https://github.com/hunter-pkg/Android-adb-Trojan-Scanner/releases/latest)** (always points to the newest release).
 
 * **Package ID:** `com.mask3d.trojanscanner`
 * **Minimum Android Version:** Android 7.0 (API 24)
 * **Runtime Permissions Requested:** None (0 permission popups)
 * **Telemetry, Ads, or Trackers:** None
 * **License:** [MIT](LICENSE)
-* **Distribution:** Direct [GitHub Releases](https://github.com/0xMask3d/Android-adb-Trojan-Scanner/releases/latest), PhonePe Appstore (Indus), and FDroid packaging request (`fdroid/rfp#4970`)
+* **Distribution:** Direct [GitHub Releases](https://github.com/hunter-pkg/Android-adb-Trojan-Scanner/releases/latest), PhonePe Appstore (Indus), and FDroid packaging request (`fdroid/rfp#4970`)
 
 ## Scan Modes on the Home Screen
 
@@ -80,7 +80,7 @@ When you receive a suspicious `.apk` file via WhatsApp, Telegram, or a browser:
 
 ## Recent Changes
 
-See [CHANGELOG.md](CHANGELOG.md) or [Releases](https://github.com/0xMask3d/Android-adb-Trojan-Scanner/releases) for the complete version history.
+See [CHANGELOG.md](CHANGELOG.md) or [Releases](https://github.com/hunter-pkg/Android-adb-Trojan-Scanner/releases) for the complete version history.
 
 * **`v1.4.4` (`versionCode 11`):** Added `RawApkZipReader` for BadPack evasion detection, v1/v2/v3 APK certificate inspection in `SCAN APK`, live auto removal of uninstalled apps, improved Back navigation, and top update banner on launch.
 * **`v1.4.3` (`versionCode 10`):** Rebuilt detection into a 2 tier zero false positive model across 101 scenarios, fixed `SCAN APK` self detection, eliminated false positives on AdGuard and legitimate FOSS/VPN apps, and added Telegram Bot C2 OTP stealer detection.
